@@ -1,8 +1,14 @@
-# Build context for server/Dockerfile. Live data lives on the server's disk
-# (/srv/haralds/data), never in the image.
+# Build context for server/Dockerfile: only what the site serves. Live data
+# lives on the server's disk (/srv/haralds/data), never in the image, and
+# the docs, scripts and local planning aren't needed there either.
 .git
-.DS_Store
+**/.DS_Store
+.claude
+.gitignore
+.dockerignore
+*.md
+docker-compose.yml
 data
 plans
+scripts
 simply-export
-server/dev-router.php

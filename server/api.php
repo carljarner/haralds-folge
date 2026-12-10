@@ -40,22 +40,26 @@ function respond($code, $data) {
   exit;
 }
 
+function fail($code, $error) {
+  respond($code, ['ok' => false, 'error' => $error]);
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-  respond(405, ['ok' => false, 'error' => 'method_not_allowed']);
+  fail(405, 'method_not_allowed');
 }
 
 $isMultipart = stripos($_SERVER['CONTENT_TYPE'] ?? '', 'multipart/form-data') === 0;
 if ($isMultipart) {
   // An upload over post_max_size arrives with empty $_POST/$_FILES.
   if (empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-    respond(413, ['ok' => false, 'error' => 'too_large']);
+    fail(413, 'too_large');
   }
   $body = $_POST;
 } else {
   $body = json_decode((string) file_get_contents('php://input'), true);
 }
 if (!is_array($body)) {
-  respond(400, ['ok' => false, 'error' => 'invalid_json']);
+  fail(400, 'invalid_json');
 }
 
 // ── Login throttle ───────────────────────────────────────────
@@ -82,16 +86,25 @@ function throttle_state() {
   return $doc;
 }
 
+// Entries older than the window are dropped as new ones are written, so
+// the folder only ever holds the last 10 minutes' addresses.
+function throttle_record($state) {
+  foreach (glob(dirname(throttle_path()) . '/*.json') ?: [] as $file) {
+    if (time() - (int) @filemtime($file) > 600) @unlink($file);
+  }
+  write_file_atomic(throttle_path(), json_encode($state), 0660);
+}
+
 $throttle = throttle_state();
 if ($throttle['count'] >= 10) {
-  respond(429, ['ok' => false, 'error' => 'too_many_attempts']);
+  fail(429, 'too_many_attempts');
 }
 
 $level = password_level($body['password'] ?? '');
 if ($level === null) {
   $throttle['count']++;
-  write_file_atomic(throttle_path(), json_encode($throttle), 0660);
-  respond(401, ['ok' => false, 'error' => 'invalid_password']);
+  throttle_record($throttle);
+  fail(401, 'invalid_password');
 }
 
 $action = $body['action'] ?? '';
@@ -103,7 +116,7 @@ if ($action === 'login') {
 // ── Calendar ─────────────────────────────────────────────────
 
 if ($action === 'resource_read') {
-  if (($body['resource'] ?? '') !== 'calendar') respond(400, ['ok' => false, 'error' => 'unknown_resource']);
+  if (($body['resource'] ?? '') !== 'calendar') fail(400, 'unknown_resource');
   $lock = store_lock(false);
   [$doc, $sha] = store_read('calendar.json');
   store_unlock($lock);
@@ -111,25 +124,25 @@ if ($action === 'resource_read') {
 }
 
 if ($action === 'save') {
-  if (($body['resource'] ?? '') !== 'calendar') respond(400, ['ok' => false, 'error' => 'unknown_resource']);
+  if (($body['resource'] ?? '') !== 'calendar') fail(400, 'unknown_resource');
   $payload = $body['payload'] ?? null;
   $events = is_array($payload) ? ($payload['events'] ?? null) : null;
   if (!is_array($events) || !array_is_list($events) || count($events) > 5000) {
-    respond(400, ['ok' => false, 'error' => 'invalid_shape']);
+    fail(400, 'invalid_shape');
   }
   $ids = [];
   foreach ($events as $ev) {
-    if (!valid_calendar_event($ev) || isset($ids[$ev['id']])) respond(400, ['ok' => false, 'error' => 'invalid_events_shape']);
+    if (!valid_calendar_event($ev) || isset($ids[$ev['id']])) fail(400, 'invalid_events_shape');
     $ids[$ev['id']] = true;
   }
   $baseSha = $payload['baseSha'] ?? null;
-  if ($baseSha !== null && !is_string($baseSha)) respond(400, ['ok' => false, 'error' => 'invalid_shape']);
+  if ($baseSha !== null && !is_string($baseSha)) fail(400, 'invalid_shape');
 
   $lock = store_lock();
   [, $sha] = store_read('calendar.json');
   if ($baseSha !== null && $baseSha !== $sha) {
     store_unlock($lock);
-    respond(409, ['ok' => false, 'error' => 'stale']);
+    fail(409, 'stale');
   }
   $events = array_map(fn($ev) => [
     'id' => $ev['id'], 'date' => $ev['date'], 'endDate' => $ev['endDate'],
@@ -139,7 +152,7 @@ if ($action === 'save') {
   $newSha = store_write('calendar.json', ['events' => $events]);
   if ($newSha !== null) regenerate();
   store_unlock($lock);
-  if ($newSha === null) respond(500, ['ok' => false, 'error' => 'write_failed']);
+  if ($newSha === null) fail(500, 'write_failed');
   respond(200, ['ok' => true, 'sha' => $newSha]);
 }
 
@@ -153,48 +166,55 @@ function valid_document_fields($title, $section) {
     && is_string($section) && isset(document_sections()[$section]);
 }
 
+// The end of every documents_* action: writes the list (the caller holds
+// the lock), rebuilds the generated files, unlocks and answers with
+// {ok:true} + $reply. $onFail runs when the write failed.
+function documents_save($lock, $list, $reply = [], $onFail = null) {
+  $ok = store_write('documents.json', ['documents' => array_values($list)]) !== null;
+  if ($ok) regenerate();
+  elseif ($onFail) $onFail();
+  store_unlock($lock);
+  if (!$ok) fail(500, 'write_failed');
+  respond(200, ['ok' => true] + $reply);
+}
+
 // Runs $mutate(list) under the lock; it returns the new list or an error
-// string. Regenerates and responds.
-function documents_mutate($mutate, $extra = []) {
+// string.
+function documents_mutate($mutate) {
   $lock = store_lock();
-  $list = documents_list();
-  $next = $mutate($list);
+  $next = $mutate(documents_list());
   if (is_string($next)) {
     store_unlock($lock);
-    respond($next === 'not_found' ? 404 : 400, ['ok' => false, 'error' => $next]);
+    fail($next === 'not_found' ? 404 : 400, $next);
   }
-  $ok = store_write('documents.json', ['documents' => array_values($next)]) !== null;
-  if ($ok) regenerate();
-  store_unlock($lock);
-  if (!$ok) respond(500, ['ok' => false, 'error' => 'write_failed']);
-  respond(200, ['ok' => true] + $extra);
+  documents_save($lock, $next);
 }
 
 if ($action === 'documents_upload') {
   $title = $body['title'] ?? '';
   $section = $body['section'] ?? '';
-  if (!valid_document_fields($title, $section)) respond(400, ['ok' => false, 'error' => 'invalid_shape']);
+  if (!valid_document_fields($title, $section)) fail(400, 'invalid_shape');
   $file = $_FILES['file'] ?? null;
   if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
     $tooBig = in_array($file['error'] ?? null, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
-    respond($tooBig ? 413 : 400, ['ok' => false, 'error' => $tooBig ? 'too_large' : 'no_file']);
+    fail($tooBig ? 413 : 400, $tooBig ? 'too_large' : 'no_file');
   }
-  if ($file['size'] > max_document_bytes()) respond(413, ['ok' => false, 'error' => 'too_large']);
+  if ($file['size'] > max_document_bytes()) fail(413, 'too_large');
   $head = (string) @file_get_contents($file['tmp_name'], false, null, 0, 5);
-  if ($head !== '%PDF-') respond(400, ['ok' => false, 'error' => 'not_pdf']);
+  if ($head !== '%PDF-') fail(400, 'not_pdf');
 
   $lock = store_lock();
   $list = documents_list();
   $name = document_file_name($file['name'] ?? '', array_column($list, 'file'));
   if (!preg_match(document_file_re(), $name)) {
     store_unlock($lock);
-    respond(400, ['ok' => false, 'error' => 'bad_file_name']);
+    fail(400, 'bad_file_name');
   }
   $dir = data_dir() . '/files';
   if (!is_dir($dir)) @mkdir($dir, 0775, true);
   if (!move_uploaded_file($file['tmp_name'], "$dir/$name")) {
     store_unlock($lock);
-    respond(500, ['ok' => false, 'error' => 'write_failed']);
+    fail(500, 'write_failed');
   }
   @chmod("$dir/$name", 0664);
   $doc = [
@@ -202,19 +222,14 @@ if ($action === 'documents_upload') {
     'file' => $name, 'uploadedAt' => date('Y-m-d'),
   ];
   array_unshift($list, $doc);
-  $ok = store_write('documents.json', ['documents' => $list]) !== null;
-  if ($ok) regenerate();
-  else @unlink("$dir/$name");
-  store_unlock($lock);
-  if (!$ok) respond(500, ['ok' => false, 'error' => 'write_failed']);
-  respond(200, ['ok' => true, 'document' => $doc]);
+  documents_save($lock, $list, ['document' => $doc], fn() => @unlink("$dir/$name"));
 }
 
 if ($action === 'documents_update') {
   $id = $body['id'] ?? '';
   $title = $body['title'] ?? '';
   $section = $body['section'] ?? '';
-  if (!is_string($id) || !valid_document_fields($title, $section)) respond(400, ['ok' => false, 'error' => 'invalid_shape']);
+  if (!is_string($id) || !valid_document_fields($title, $section)) fail(400, 'invalid_shape');
   documents_mutate(function ($list) use ($id, $title, $section) {
     foreach ($list as $i => $doc) {
       if ($doc['id'] !== $id) continue;
@@ -234,7 +249,7 @@ if ($action === 'documents_update') {
 
 if ($action === 'documents_delete') {
   $id = $body['id'] ?? '';
-  if (!is_string($id)) respond(400, ['ok' => false, 'error' => 'invalid_shape']);
+  if (!is_string($id)) fail(400, 'invalid_shape');
   documents_mutate(function ($list) use ($id) {
     foreach ($list as $i => $doc) {
       if ($doc['id'] !== $id) continue;
@@ -271,25 +286,25 @@ if ($action === 'password_save') {
   // Asked for again, so a browser left logged in can't be used to lock the
   // board out.
   if (password_level($body['currentPassword'] ?? '') === null) {
-    respond(403, ['ok' => false, 'error' => 'wrong_current_password']);
+    fail(403, 'wrong_current_password');
   }
   $new = $body['newPassword'] ?? null;
-  if (!is_string($new)) respond(400, ['ok' => false, 'error' => 'invalid_shape']);
+  if (!is_string($new)) fail(400, 'invalid_shape');
   // The login modal trims what's typed, so outer spaces could never match.
   $new = trim($new);
   if (mb_strlen($new) < 6 || mb_strlen($new) > 100 || preg_match('/[\x00-\x1f\x7f]/', $new)) {
-    respond(400, ['ok' => false, 'error' => 'invalid_password_format']);
+    fail(400, 'invalid_password_format');
   }
   // password_level() checks admin first, so the same value would log the
   // board in as admin (and tell them the admin password).
   if (admin_password() !== '' && hash_equals(admin_password(), $new)) {
-    respond(409, ['ok' => false, 'error' => 'password_collision']);
+    fail(409, 'password_collision');
   }
   $lock = store_lock();
   $ok = store_write('passwords.json', ['bestyrelse' => $new, 'updatedAt' => date('c')], 0660) !== null;
   store_unlock($lock);
-  if (!$ok) respond(500, ['ok' => false, 'error' => 'write_failed']);
+  if (!$ok) fail(500, 'write_failed');
   respond(200, password_reply());
 }
 
-respond(400, ['ok' => false, 'error' => 'unknown_action']);
+fail(400, 'unknown_action');

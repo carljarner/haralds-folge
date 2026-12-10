@@ -1,6 +1,6 @@
 # The whole site in one container: static pages, api.php and the files
 # saved in /data (mounted from /srv/haralds/data on web-1). Build context
-# is the repo root; .dockerignore keeps local data and planning out.
+# is the repo root; .dockerignore keeps local data, docs and planning out.
 FROM php:8.3-apache
 RUN a2enmod headers rewrite
 COPY server/php.ini /usr/local/etc/php/conf.d/haralds.ini
@@ -12,7 +12,7 @@ COPY . /var/www/html/
 RUN cd /var/www/html \
  && mv server/api.php server/lib.php server/regenerate.php server/health.php . \
  && mv server/dokumenter.php /var/www/dokumenter.php \
- && rm -rf server scripts .claude *.md docker-compose.yml .gitignore .dockerignore \
+ && rm -rf server \
  && mkdir -p /data && chown www-data:www-data /data
 # Apache runs as www-data, so the mounted data folder must be its own;
 # then rebuild the generated files (as www-data, so later saves can
