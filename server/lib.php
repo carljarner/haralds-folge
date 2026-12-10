@@ -197,7 +197,10 @@ function build_ics($events) {
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Haralds Følge//Kalender//DA', 'CALSCALE:GREGORIAN',
     'X-WR-CALNAME:Haralds Følge', 'X-WR-TIMEZONE:Europe/Copenhagen',
   ];
-  $stamp = gmdate('Ymd\THis\Z');
+  // DTSTAMP from when calendar.json was last saved, not "now": the file
+  // must come out byte-identical when nothing changed (write_if_changed).
+  $mtime = @filemtime(data_dir() . '/calendar.json');
+  $stamp = gmdate('Ymd\THis\Z', $mtime ?: 0);
   foreach ($events as $ev) {
     $date = $ev['date'];
     $endDate = (isset($ev['endDate']) && $ev['endDate'] >= $date) ? $ev['endDate'] : $date;
