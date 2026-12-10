@@ -3,7 +3,7 @@
    Renders the header nav on every page from one central page
    registry, and handles the shared-password login. Ported from
    MatRevy's js/site.js (same structure and behaviour), with two
-   levels instead of five.
+   login levels (bestyrelse, admin) instead of five.
 
    Access model (deliberate trade-off, see CLAUDE.md):
    - Everything a visitor can read is public anyway; the gate on
@@ -93,11 +93,7 @@ function siteCurrentPage() {
 function sitePageUrl(page) {
   if (page.url) return page.url;
   if (siteIsFileProtocol()) return page.href + '.html';
-  return page.href === 'index' ? '/' : '/' + page.href;
-}
-
-function siteNavItemVisible(page) {
-  return siteHasLevel(page.level);
+  return '/' + page.href;
 }
 
 // Fills `nav` with the page links and group tabs, shared by the desktop
@@ -130,13 +126,13 @@ function siteNavLink(page, current, className) {
 }
 
 function renderNavItem(nav, page, current) {
-  if (!siteNavItemVisible(page)) return;
+  if (!siteHasLevel(page.level)) return;
   nav.appendChild(siteNavLink(page, current));
 }
 
 // Every SITE_PAGES entry sharing `groupKey` as one nav tab, in registry order.
 function renderNavGroup(nav, groupKey, current, mobile) {
-  const visible = SITE_PAGES.filter(p => p.group === groupKey && siteNavItemVisible(p));
+  const visible = SITE_PAGES.filter(p => p.group === groupKey && siteHasLevel(p.level));
   if (visible.length === 0) return;
   const label = SITE_NAV_GROUP_LABELS[groupKey] || groupKey;
   const isCurrent = visible.some(p => p.href && p.href === current);
@@ -165,9 +161,8 @@ function renderDesktopNavGroup(nav, label, visible, current, isCurrent) {
 }
 
 // Self-contained open/close/outside-click/Escape handling for a header
-// dropdown (Redskaber, the level switch) — this page may not have loaded
-// site-utils.js (schedule.html doesn't), so it can't reuse that file's
-// shared popup helpers.
+// dropdown (the Foreningen group). The static pages don't load
+// site-utils.js, so this can't reuse that file's popup helpers.
 function siteWireHeaderDropdown(wrap, btn, dropdown) {
   let onDocClick = null;
   let onKeydown = null;
@@ -228,7 +223,7 @@ function buildAuthButton() {
   return btn;
 }
 
-// The site title: a link home with the small Harald head beside the name.
+// The site title: a link home.
 function buildSiteTitle() {
   const title = document.createElement('a');
   title.className = 'site-title';
@@ -361,6 +356,20 @@ function openSiteMenu(menuBtn) {
 }
 
 // ── Login modal ──────────────────────────────────────────────
+// POSTs the `login` action (raw fetch: site-utils.js's siteApi isn't loaded
+// on every page). Resolves to {res, data}, data null when the reply isn't
+// JSON; rejects only on a network error.
+async function siteLoginRequest(password) {
+  const res = await fetch(SITE_API_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'login', password }),
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* not JSON */ }
+  return { res, data };
+}
+
 // `message` (optional) is shown as the error line when the modal opens,
 // e.g. after siteRecheckLogin() found the stored password no longer works.
 function openLoginModal(message) {
@@ -425,14 +434,11 @@ function openLoginModal(message) {
     submit.disabled = true;
     error.textContent = '';
     try {
-      const res = await fetch(SITE_API_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'login', password }),
-      });
+      const { res, data } = await siteLoginRequest(password);
       if (res.status === 401 || res.status === 429) {
+        // api.php locks an address out for 10 minutes after 10 wrong tries.
         error.textContent = res.status === 429
-          ? 'For mange forsøg. Vent et minut og prøv igen.'
+          ? 'For mange forkerte forsøg. Vent 10 minutter og prøv igen.'
           : 'Forkert adgangskode. Prøv igen.';
         return;
       }
@@ -440,8 +446,7 @@ function openLoginModal(message) {
         error.textContent = 'Serverfejl. Prøv igen senere.';
         return;
       }
-      const data = await res.json();
-      if (!data || !SITE_LEVEL_RANK[data.level]) {
+      if (!data || data.ok !== true || !SITE_LEVEL_RANK[data.level]) {
         error.textContent = 'Uventet svar fra serveren.';
         return;
       }
@@ -481,7 +486,7 @@ function injectSitePrefetchLinks() {
 // Chromium: a Speculation Rules `prerender` with `moderate`
 // eagerness (~200 ms hover or pointerdown) renders the whole page
 // in the background. Document rules also match links created later
-// (Redskaber dropdown, mobile menu). Other browsers (Safari,
+// (the Foreningen dropdown, mobile menu). Other browsers (Safari,
 // Firefox): fetch the page's HTML plus its scripts/stylesheets into
 // the HTTP cache, so the real navigation only revalidates (304s).
 const SITE_NAV_LINK_SELECTOR = '.site-nav a[href], .site-menu-nav a[href]';
@@ -535,8 +540,8 @@ function setupSiteNavPreload() {
 
 // ── Page-level gate ──────────────────────────────────────────
 // Hides the page's <main> and shows a login prompt instead when
-// the visitor's level is insufficient. Cosmetic only (the data is
-// in the public repo anyway) — writes are validated server-side.
+// the visitor's level is insufficient. Cosmetic only: writes are
+// validated server-side.
 function applyPageGate() {
   const current = siteCurrentPage();
   const page = SITE_PAGES.find(p => p.href === current);
@@ -572,30 +577,20 @@ function applyPageGate() {
 // deploy). When the tab becomes visible again, and every 15 minutes while
 // it's visible, the page HEADs the files it was built from and compares
 // their Last-Modified with what it saw at load:
-// - every `js/<name>-data.js` this page loads (the generated embeds —
-//   embed-scenes.js only rewrites one whose content changed), except the
-//   hand-written manus-data.js; skipped on a page whose <body> has
-//   data-stale-watch="code" (Øveplan, which deliberately keeps its scenes);
+// - every `js/<name>-data.js` this page loads (the generated data files,
+//   which regenerate() in server/lib.php only rewrites when they change);
 // - js/site.js, whose Last-Modified changes on every deploy.
-// Only a real change shows the bottom banner, with a "Genindlæs" button —
-// a reload still goes through each page's beforeunload guard, so unsaved
-// work is never lost silently. The tab's own saves regenerate the embeds
-// too, so a change landing shortly after this tab wrote to the API is taken
-// as its own and silently accepted (the server's clock is estimated from the
-// HEAD responses' Date header). Skipped over file://.
+// Only a real change shows the bottom banner, with a "Genindlæs" button.
+// The tab's own saves rewrite the data files too, so a change landing
+// shortly after this tab wrote to the API is taken as its own and silently
+// accepted (the server's clock is estimated from the HEAD responses' Date
+// header). Skipped over file://.
 const SITE_STALE_CHECK_MS = 15 * 60 * 1000;
 const SITE_STALE_MIN_GAP_MS = 60 * 1000;
-// An embed is regenerated a few seconds after a save (longer while a PDF
-// build runs), so a change this soon after one of this tab's writes is ours.
+// regenerate() runs inside the save request itself; the window is generous
+// so the estimate of the server's clock never has to be exact.
 const SITE_OWN_WRITE_WINDOW_MS = 2 * 60 * 1000;
 const SITE_CODE_PATH = '/js/site.js';
-
-const siteUnsavedChecks = [];
-// Pages with drafts register a () => boolean so the banner can say
-// "gem først" (the reload itself is guarded by beforeunload either way).
-function siteRegisterUnsavedCheck(fn) {
-  siteUnsavedChecks.push(fn);
-}
 
 let siteStaleBaseline = null; // Map path -> Last-Modified (ms), as of load / last dismiss
 let siteStaleLatest = new Map();
@@ -644,7 +639,6 @@ function siteIsOwnChange(lastModifiedMs) {
 
 function siteStaleWatchedPaths() {
   const paths = [SITE_CODE_PATH];
-  if (document.body.dataset.staleWatch === 'code') return paths;
   document.querySelectorAll('script[src]').forEach((script) => {
     const m = script.getAttribute('src').match(/^\/?(js\/[a-z]+-data\.js)(?:\?.*)?$/);
     if (m && !paths.includes(m[1])) paths.push(m[1]);
@@ -704,13 +698,11 @@ function siteShowStaleBanner(kind) {
     document.body.appendChild(banner);
   }
   banner.textContent = '';
-  const unsaved = siteUnsavedChecks.some((fn) => { try { return fn(); } catch (e) { return false; } });
   const text = document.createElement('span');
   text.className = 'site-stale-text';
-  text.textContent = (kind === 'code'
+  text.textContent = kind === 'code'
     ? 'Siden er blevet opdateret. Genindlæs for at få den nyeste version.'
-    : 'Der er kommet nye ændringer. Genindlæs siden for at se dem.')
-    + (unsaved ? ' Gem dine ændringer først.' : '');
+    : 'Der er kommet nye ændringer. Genindlæs siden for at se dem.';
   const reloadBtn = document.createElement('button');
   reloadBtn.type = 'button';
   reloadBtn.className = 'btn-small site-stale-reload';
@@ -761,14 +753,9 @@ async function siteRecheckLogin() {
     if (sessionStorage.getItem(SITE_AUTH_CHECKED_KEY) === auth.level) return;
   } catch (e) { return; }
   let res;
-  let data = null;
+  let data;
   try {
-    res = await fetch(SITE_API_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'login', password: auth.password }),
-    });
-    data = await res.json();
+    ({ res, data } = await siteLoginRequest(auth.password));
   } catch (e) { return; }
   if (res.status === 401 && data && data.error === 'invalid_password') {
     try {

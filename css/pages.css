@@ -316,9 +316,6 @@ a.hf-upcoming-row:focus-visible {
 .admin-doc-meta {
   white-space: nowrap;
 }
-.login-actions.admin-doc-actions {
-  justify-content: space-between;
-}
 
 .admin-password-row {
   display: flex;

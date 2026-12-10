@@ -18,14 +18,6 @@ const ADMIN_MAX_DOCUMENT_MB = 20; // max_document_bytes() in server/lib.php
 
 let adminDocs = docAllDocuments().slice();
 
-function adminPillBtn(label, variant) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = variant || 'site-btn-warm';
-  btn.textContent = label;
-  return btn;
-}
-
 function adminSectionOptions() {
   return DOC_SECTIONS.map(s => ({ value: s.key, label: s.label }));
 }
@@ -110,7 +102,7 @@ function buildUploadForm() {
 
   const actions = document.createElement('div');
   actions.className = 'admin-upload-actions';
-  const upload = adminPillBtn('Upload', 'site-btn-success');
+  const upload = sitePillBtn('Upload', 'site-btn-success');
   actions.appendChild(upload);
   form.appendChild(actions);
 
@@ -155,7 +147,7 @@ function buildDocRow(doc) {
   edit.className = 'site-icon-btn';
   edit.title = 'Rediger';
   edit.setAttribute('aria-label', `Rediger ${doc.title}`);
-  edit.appendChild(siteIcon('15', '1.3', ['M10.5 2.5l3 3-8 8-3.4 0.9 0.9-3.4z', 'M9 4l3 3']));
+  edit.appendChild(sitePencilIcon());
   edit.addEventListener('click', () => openDocEditor(doc));
   li.appendChild(edit);
   return li;
@@ -163,7 +155,7 @@ function buildDocRow(doc) {
 
 function openDocEditor(doc) {
   const { form, error, actions, close } = siteOpenModalWithClose('Rediger dokument');
-  actions.classList.add('admin-doc-actions');
+  actions.classList.add('site-actions-split');
 
   const titleInput = document.createElement('input');
   titleInput.type = 'text';
@@ -176,9 +168,9 @@ function openDocEditor(doc) {
   file.textContent = `Fil: ${doc.file}`;
   form.appendChild(file);
 
-  const del = adminPillBtn('Slet', 'site-btn-danger');
+  const del = sitePillBtn('Slet', 'site-btn-danger');
   del.addEventListener('click', () => openDocDeleteConfirm(doc, close));
-  const save = adminPillBtn('Gem', 'site-btn-success');
+  const save = sitePillBtn('Gem', 'site-btn-success');
   actions.append(del, save);
 
   save.addEventListener('click', async () => {
@@ -203,39 +195,22 @@ function openDocEditor(doc) {
   titleInput.focus();
 }
 
+// Opens on top of the editor; `onDeleted` (the editor's close) runs once
+// the delete succeeded.
 function openDocDeleteConfirm(doc, onDeleted) {
-  const { modal, form, error, actions, close } = siteOpenEditModal('');
-  modal.classList.add('site-confirm-modal');
-  const heading = modal.querySelector('h2');
-  if (heading) heading.remove();
-  const text = document.createElement('p');
-  text.className = 'site-confirm-text';
-  text.textContent = `Slet "${doc.title}"?`;
-  form.appendChild(text);
-  const sub = document.createElement('p');
-  sub.className = 'site-confirm-sub';
-  sub.textContent = 'PDF-filen slettes også. Dette kan ikke fortrydes.';
-  form.appendChild(sub);
-
-  const cancel = adminPillBtn('Annuller');
-  cancel.addEventListener('click', close);
-  const confirm = adminPillBtn('Slet', 'site-btn-danger');
-  confirm.addEventListener('click', async () => {
-    confirm.disabled = true;
-    error.textContent = '';
-    const result = await siteApi('documents_delete', { id: doc.id });
-    if (!result.ok) {
-      confirm.disabled = false;
-      error.textContent = adminDocErrorMessage(result);
-      return;
-    }
-    adminDocs = adminDocs.filter(d => d.id !== doc.id);
-    close();
-    onDeleted();
-    renderDocumentsCard();
-    siteShowToast(`"${doc.title}" er slettet.`);
+  siteOpenConfirm({
+    text: `Slet "${doc.title}"?`,
+    sub: 'PDF-filen slettes også. Dette kan ikke fortrydes.',
+    async onConfirm() {
+      const result = await siteApi('documents_delete', { id: doc.id });
+      if (!result.ok) return { ok: false, message: adminDocErrorMessage(result) };
+      adminDocs = adminDocs.filter(d => d.id !== doc.id);
+      onDeleted();
+      renderDocumentsCard();
+      siteShowToast(`"${doc.title}" er slettet.`);
+      return { ok: true };
+    },
   });
-  actions.append(cancel, confirm);
 }
 
 // ── Adgangskode ──────────────────────────────────────────────
@@ -355,9 +330,9 @@ function openPasswordConfirm(newPassword) {
   current.autocomplete = 'current-password';
   form.appendChild(siteEditField('Nuværende adgangskode', current));
 
-  const cancel = adminPillBtn('Annuller');
+  const cancel = sitePillBtn('Annuller');
   cancel.addEventListener('click', close);
-  const save = adminPillBtn('Skift', 'site-btn-success');
+  const save = sitePillBtn('Skift', 'site-btn-success');
   actions.append(cancel, save);
   current.addEventListener('keydown', (e) => { if (e.key === 'Enter') save.click(); });
 

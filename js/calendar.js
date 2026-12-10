@@ -4,7 +4,9 @@
    Revyugen cards). Month grid + list view over CALENDAR_DATA
    (js/calendar-data.js, generated from calendar.json); the board
    adds/edits/deletes events, saved with siteSaveListResource
-   ('calendar' resource in server/api.php).
+   ('calendar' resource in server/api.php). Forside loads this file
+   too, for the helpers and calListRow (js/forside.js); the page
+   itself only starts where #cal-view exists.
 
    DOM is built via createElement/textContent only, no innerHTML.
    ========================================================= */
@@ -30,8 +32,10 @@ function calCategoryLabel(category) {
   return CAL_CATEGORIES[category] ? CAL_CATEGORIES[category].label : 'Andet';
 }
 
-// ── Data (with a localStorage-backed shadow after a save) ────
-let calendarOverride = siteLoadOverride('calendar');
+// ── Data ─────────────────────────────────────────────────────
+// After a save, the list the server accepted, so this tab shows its own
+// change without reloading CALENDAR_DATA.
+let calendarOverride = null;
 
 function getEffectiveEvents() {
   return calendarOverride || CALENDAR_DATA;
@@ -57,20 +61,17 @@ function calDaysBetweenIso(startIso, endIso) {
 // Adds (possibly negative) whole days to an ISO date.
 function calAddDaysIso(iso, days) {
   const d = parseIsoDate(iso);
-  const shifted = new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
-  const pad = n => String(n).padStart(2, '0');
-  return `${shifted.getFullYear()}-${pad(shifted.getMonth() + 1)}-${pad(shifted.getDate())}`;
+  return toIsoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
 }
 
 // Every ISO date an event spans (inclusive) — used to place a multi-day event
 // on each day it covers in the month grid.
 function calDateRangeIso(startIso, endIso) {
-  const pad = n => String(n).padStart(2, '0');
   const dates = [];
   let d = parseIsoDate(startIso);
   const end = parseIsoDate(endIso);
   while (d <= end) {
-    dates.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+    dates.push(toIsoDate(d));
     d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
   }
   return dates;
@@ -183,7 +184,6 @@ function renderMonthView(container) {
   const daysInMonth = new Date(calState.year, calState.month + 1, 0).getDate();
   const totalCells = Math.ceil((firstOffset + daysInMonth) / 7) * 7;
   const today = todayIso();
-  const pad = n => String(n).padStart(2, '0');
 
   for (let i = 0; i < totalCells; i++) {
     const dayNum = i - firstOffset + 1;
@@ -193,7 +193,7 @@ function renderMonthView(container) {
       grid.appendChild(cell);
       continue;
     }
-    const iso = `${calState.year}-${pad(calState.month + 1)}-${pad(dayNum)}`;
+    const iso = toIsoDate(new Date(calState.year, calState.month, dayNum));
     cell.className = 'cal-day' + (iso === today ? ' cal-today' : '');
 
     const num = document.createElement('div');
@@ -252,94 +252,69 @@ function renderListView(container) {
       container.appendChild(heading);
     }
 
-    const row = document.createElement('div');
-    row.className = 'cal-list-row';
-
-    const meta = document.createElement('span');
-    meta.className = 'cal-list-meta';
-
-    const dot = document.createElement('span');
-    dot.className = `cal-dot ${calCategoryClass(ev.category)}`;
-    meta.appendChild(dot);
-
-    const date = document.createElement('span');
-    date.className = 'cal-list-date';
-    date.textContent = calDateLabelShort(ev);
-    meta.appendChild(date);
-
-    const time = document.createElement('span');
-    time.className = 'cal-list-time';
-    time.textContent = calTimeRange(ev);
-    meta.appendChild(time);
-
-    row.appendChild(meta);
-
-    const content = document.createElement('span');
-    content.className = 'cal-list-content';
-
-    if (isAdmin) {
-      const actionsWrap = document.createElement('span');
-      actionsWrap.className = 'cal-list-actions';
-      const editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'site-icon-btn cal-list-edit-btn';
-      editBtn.setAttribute('aria-label', 'Rediger begivenhed');
-      editBtn.appendChild(calPencilIcon());
-      editBtn.addEventListener('click', () => openEventEditor(ev));
-      actionsWrap.appendChild(editBtn);
-      content.appendChild(actionsWrap);
-    }
-
-    const title = document.createElement('span');
-    title.className = 'cal-list-title';
-    title.textContent = ev.title;
-    content.appendChild(title);
-
-    if (ev.location || ev.note) {
-      const note = document.createElement('span');
-      note.className = 'cal-list-note';
-      note.textContent = ev.location && ev.note
-        ? `${ev.location}: ${ev.note}`
-        : (ev.location || ev.note);
-      content.appendChild(note);
-    }
-
-    row.appendChild(content);
-    container.appendChild(row);
+    container.appendChild(calListRow(ev, { onEdit: isAdmin ? () => openEventEditor(ev) : null }));
   }
 }
 
-// A square colored button for Kalender's modals — see style.css's shared
-// .site-btn-success/-danger/-warm for the styling (blue .site-btn-primary is reserved for Login/Archive; also used by every other
-// page's modals). variant defaults to 'site-btn-warm' (e.g. Annuller).
-function calPillBtn(label, variant) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = variant || 'site-btn-warm';
-  btn.textContent = label;
-  return btn;
-}
+// One event as a list row: dot, date and time, then title and note.
+// `href` makes the row a link (Forside's upcoming list); `onEdit` adds the
+// pencil button (Kalender's list view for the board).
+function calListRow(ev, { href = '', onEdit = null } = {}) {
+  const row = document.createElement(href ? 'a' : 'div');
+  row.className = 'cal-list-row';
+  if (href) row.href = href;
 
-// List-view "Rediger" icon — a plain pencil, built via createElementNS like
-// site-utils.js's clock icon / posts.js's pin icon.
-function calPencilIcon() {
-  const svgNS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(svgNS, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('width', '15');
-  svg.setAttribute('height', '15');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.3');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  const body = document.createElementNS(svgNS, 'path');
-  body.setAttribute('d', 'M10.5 2.5l3 3-8 8-3.4 0.9 0.9-3.4z');
-  svg.appendChild(body);
-  const tip = document.createElementNS(svgNS, 'path');
-  tip.setAttribute('d', 'M9 4l3 3');
-  svg.appendChild(tip);
-  return svg;
+  const meta = document.createElement('span');
+  meta.className = 'cal-list-meta';
+
+  const dot = document.createElement('span');
+  dot.className = `cal-dot ${calCategoryClass(ev.category)}`;
+  meta.appendChild(dot);
+
+  const date = document.createElement('span');
+  date.className = 'cal-list-date';
+  date.textContent = calDateLabelShort(ev);
+  meta.appendChild(date);
+
+  const time = document.createElement('span');
+  time.className = 'cal-list-time';
+  time.textContent = calTimeRange(ev);
+  meta.appendChild(time);
+
+  row.appendChild(meta);
+
+  const content = document.createElement('span');
+  content.className = 'cal-list-content';
+
+  if (onEdit) {
+    const actionsWrap = document.createElement('span');
+    actionsWrap.className = 'cal-list-actions';
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'site-icon-btn cal-list-edit-btn';
+    editBtn.setAttribute('aria-label', 'Rediger begivenhed');
+    editBtn.appendChild(sitePencilIcon());
+    editBtn.addEventListener('click', onEdit);
+    actionsWrap.appendChild(editBtn);
+    content.appendChild(actionsWrap);
+  }
+
+  const title = document.createElement('span');
+  title.className = 'cal-list-title';
+  title.textContent = ev.title;
+  content.appendChild(title);
+
+  if (ev.location || ev.note) {
+    const note = document.createElement('span');
+    note.className = 'cal-list-note';
+    note.textContent = ev.location && ev.note
+      ? `${ev.location}: ${ev.note}`
+      : (ev.location || ev.note);
+    content.appendChild(note);
+  }
+
+  row.appendChild(content);
+  return row;
 }
 
 function calTimeRange(ev) {
@@ -382,7 +357,7 @@ function openEventDetail(ev) {
   }
 
   if (siteHasLevel('bestyrelse')) {
-    const editBtn = calPillBtn('Rediger', 'site-btn-warm');
+    const editBtn = sitePillBtn('Rediger');
     editBtn.addEventListener('click', () => { close(); openEventEditor(ev); });
     actions.appendChild(editBtn);
   }
@@ -396,7 +371,6 @@ async function saveEvents(update) {
   const result = await siteSaveListResource('calendar', 'events', update);
   if (result.ok) {
     calendarOverride = result.list;
-    siteSaveOverride('calendar', result.list);
     renderCalendar();
   }
   return result;
@@ -406,29 +380,21 @@ const CAL_EVENT_GONE = 'Begivenheden er slettet af en anden i mellemtiden.';
 
 // ── Category field (custom dropdown popup) ────────────────────
 // Date/time fields use the shared siteCreateDateField/siteCreateTimeField
-// (site-utils.js) directly — only the category field is Kalender-specific
-// (it needs a coloured dot per option), built on the same siteOpenFieldPopup
-// primitive those share.
-// Kalender's own categories as {key, label, dotClass} options — the
-// default for calCreateCategoryField; Revyugen passes its own list.
-function calEventCategoryOptions() {
-  return Object.entries(CAL_CATEGORIES).map(([key, def]) => ({ key, label: def.label, dotClass: calCategoryClass(key) }));
-}
-
-function openCalCategoryPicker(anchor, currentKey, options, onSelect) {
+// (site-utils.js) directly; only the category field is Kalender's own,
+// because it shows each category's coloured dot.
+function openCalCategoryPicker(anchor, currentKey, onSelect) {
   const pop = document.createElement('div');
   pop.className = 'site-field-pop site-dd-pop';
 
-  for (const opt of options) {
-    const key = opt.key;
+  for (const [key, def] of Object.entries(CAL_CATEGORIES)) {
     const row = document.createElement('button');
     row.type = 'button';
     row.className = 'site-list-row cal-cp-row';
     if (key === currentKey) row.classList.add('site-list-selected');
     const dot = document.createElement('span');
-    dot.className = `cal-dot ${opt.dotClass}`;
+    dot.className = `cal-dot ${calCategoryClass(key)}`;
     row.appendChild(dot);
-    row.appendChild(document.createTextNode(opt.label));
+    row.appendChild(document.createTextNode(def.label));
     row.addEventListener('click', () => { close(); onSelect(key); });
     pop.appendChild(row);
   }
@@ -436,30 +402,18 @@ function openCalCategoryPicker(anchor, currentKey, options, onSelect) {
   const close = siteOpenFieldPopup(anchor, pop);
 }
 
-function calCreateCategoryField(initialKey, options = calEventCategoryOptions()) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'site-field-btn';
-
+function calCreateCategoryField(initialKey) {
+  const { btn, text } = siteFieldButton();
   const left = document.createElement('span');
   left.className = 'site-field-left';
   const dot = document.createElement('span');
-  dot.className = 'cal-dot';
-  const text = document.createElement('span');
-  text.className = 'site-field-text';
-  left.appendChild(dot);
-  left.appendChild(text);
-  const chevron = document.createElement('span');
-  chevron.className = 'site-field-chevron';
-  chevron.textContent = '▾';
-  btn.appendChild(left);
-  btn.appendChild(chevron);
+  btn.insertBefore(left, text);
+  left.append(dot, text);
 
-  let _value = initialKey || options[0].key;
+  let _value = initialKey;
   function render() {
-    const opt = options.find(o => o.key === _value) || options[0];
-    dot.className = `cal-dot ${opt.dotClass}`;
-    text.textContent = opt.label;
+    dot.className = `cal-dot ${calCategoryClass(_value)}`;
+    text.textContent = calCategoryLabel(_value);
   }
   Object.defineProperty(btn, 'value', {
     get() { return _value; },
@@ -469,7 +423,7 @@ function calCreateCategoryField(initialKey, options = calEventCategoryOptions())
 
   btn.addEventListener('click', () => {
     siteToggleFieldPopup(btn, () => {
-      openCalCategoryPicker(btn, _value, options, (key) => {
+      openCalCategoryPicker(btn, _value, (key) => {
         _value = key;
         render();
         btn.dispatchEvent(new Event('change'));
@@ -482,26 +436,20 @@ function calCreateCategoryField(initialKey, options = calEventCategoryOptions())
 // ── Editor modal ─────────────────────────────────────────────
 function openEventEditor(existing) {
   const { form, error, actions, close } = siteOpenModalWithClose(existing ? 'Rediger begivenhed' : 'Ny begivenhed');
-  actions.classList.add('cal-event-actions');
+  actions.classList.add('site-actions-split');
 
   const titleInput = document.createElement('input');
   titleInput.type = 'text';
   titleInput.value = existing ? existing.title : '';
   form.appendChild(siteEditField('Titel', titleInput));
 
-  const dateInput = siteCreateDateField('');
-  if (existing) {
-    dateInput.value = existing.date;
-  } else {
-    // Default to today, or the 1st of the viewed month when browsing
-    // another month than the current one.
-    const now = new Date();
-    const viewingCurrent = calState.year === now.getFullYear() && calState.month === now.getMonth();
-    const pad = n => String(n).padStart(2, '0');
-    dateInput.value = (viewingCurrent || calState.view === 'list')
-      ? todayIso()
-      : `${calState.year}-${pad(calState.month + 1)}-01`;
-  }
+  // A new event defaults to today, or the 1st of the viewed month when
+  // browsing another month than the current one.
+  const now = new Date();
+  const viewingCurrent = calState.year === now.getFullYear() && calState.month === now.getMonth();
+  const dateInput = siteCreateDateField(existing ? existing.date
+    : (viewingCurrent || calState.view === 'list') ? todayIso()
+    : toIsoDate(new Date(calState.year, calState.month, 1)));
   const endDateInput = siteCreateDateField(existing ? calEventEndDate(existing) : dateInput.value);
 
   // Keep the start/end gap constant when the start date changes (0 days for
@@ -549,10 +497,10 @@ function openEventEditor(existing) {
   noteArea.value = existing ? existing.note || '' : '';
   form.appendChild(siteEditField('Note', noteArea));
 
-  const save = calPillBtn('Gem', 'site-btn-success');
+  const save = sitePillBtn('Gem', 'site-btn-success');
 
   if (existing) {
-    const del = calPillBtn('Slet', 'site-btn-danger');
+    const del = sitePillBtn('Slet', 'site-btn-danger');
     del.addEventListener('click', () => openDeleteConfirm(existing, close));
     actions.appendChild(del);
   }
@@ -592,45 +540,18 @@ function openEventEditor(existing) {
   titleInput.focus();
 }
 
-// Styled "Er du sikker?" overlay, replacing the native confirm() dialog —
-// mirrors budget.js's rejectRequest pattern. Opens on top of the still-open
-// editor overlay (the caller no longer closes it first) rather than
-// replacing it, so `onDeleted` — the editor's own `close` — only runs once
-// the delete actually succeeds, closing both together; Annuller or a failed
-// save leaves just this overlay closed and the editor still open beneath it.
+// Opens on top of the still-open editor, so `onDeleted` (the editor's own
+// close) only runs once the delete actually succeeds.
 function openDeleteConfirm(ev, onDeleted) {
-  const { modal, form, error, actions, close } = siteOpenEditModal('');
-  modal.classList.add('site-confirm-modal');
-  const heading = modal.querySelector('h2');
-  if (heading) heading.remove();
-
-  const info = document.createElement('p');
-  info.className = 'site-confirm-text';
-  info.textContent = `Slet "${ev.title}"?`;
-  form.appendChild(info);
-
-  const sub = document.createElement('p');
-  sub.className = 'site-confirm-sub';
-  sub.textContent = 'Dette kan ikke fortrydes.';
-  form.appendChild(sub);
-
-  const cancelBtn = calPillBtn('Annuller');
-  cancelBtn.addEventListener('click', close);
-  const confirmBtn = calPillBtn('Slet', 'site-btn-danger');
-  confirmBtn.addEventListener('click', async () => {
-    confirmBtn.disabled = true;
-    error.textContent = '';
-    const result = await saveEvents((live) => live.filter(e => e.id !== ev.id));
-    if (result.ok) {
-      close();
-      if (onDeleted) onDeleted();
-    } else {
-      confirmBtn.disabled = false;
-      if (result.message) error.textContent = result.message;
-    }
+  siteOpenConfirm({
+    text: `Slet "${ev.title}"?`,
+    sub: 'Dette kan ikke fortrydes.',
+    async onConfirm() {
+      const result = await saveEvents((live) => live.filter(e => e.id !== ev.id));
+      if (result.ok) onDeleted();
+      return result;
+    },
   });
-  actions.appendChild(cancelBtn);
-  actions.appendChild(confirmBtn);
 }
 
 // ── Colour legend (static, rendered once) ─────────────────────
@@ -668,7 +589,7 @@ function openSubscribeModal() {
   urlInput.readOnly = true;
   form.appendChild(siteEditField('', urlInput));
 
-  const copyBtn = calPillBtn('Kopier link', 'site-btn-warm');
+  const copyBtn = sitePillBtn('Kopier link');
   copyBtn.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(CALENDAR_FEED_URL);
@@ -683,6 +604,7 @@ function openSubscribeModal() {
 
 // ── Init ─────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
+  if (!document.getElementById('cal-view')) return; // Forside: helpers only
   initCalState();
   document.getElementById('cal-view-month').addEventListener('click', () => setCalView('month'));
   document.getElementById('cal-view-list').addEventListener('click', () => setCalView('list'));

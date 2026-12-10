@@ -1,22 +1,17 @@
 /* =========================================================
-   Haralds Følge – Forside: the next few events from the calendar
-   (CALENDAR_DATA, js/calendar-data.js), drawn like Kalender's list
-   view (calendar.css's .cal-list-* classes).
+   Haralds Følge – Forside: the next few events from the calendar,
+   drawn with Kalender's own list rows (calListRow and the event
+   helpers in js/calendar.js, which index.html loads before this).
    ========================================================= */
 
 'use strict';
 
 const FORSIDE_UPCOMING_COUNT = 5;
 
-function forsideEventEnd(ev) {
-  return ev.endDate && ev.endDate >= ev.date ? ev.endDate : ev.date;
-}
-
 function renderUpcoming(container) {
   const today = todayIso();
-  const events = (typeof CALENDAR_DATA !== 'undefined' ? CALENDAR_DATA : [])
-    .filter(ev => forsideEventEnd(ev) >= today)
-    .sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')))
+  const events = getSortedEvents()
+    .filter(ev => calEventEndDate(ev) >= today)
     .slice(0, FORSIDE_UPCOMING_COUNT);
   container.textContent = '';
   if (events.length === 0) {
@@ -26,40 +21,10 @@ function renderUpcoming(container) {
     container.appendChild(empty);
     return;
   }
+  const href = sitePageUrl({ href: 'kalender' });
   for (const ev of events) {
-    const row = document.createElement('a');
-    row.className = 'cal-list-row hf-upcoming-row';
-    row.href = '/kalender';
-
-    const meta = document.createElement('span');
-    meta.className = 'cal-list-meta';
-    const dot = document.createElement('span');
-    dot.className = `cal-dot cal-cat-${ev.category || 'andet'}`;
-    meta.appendChild(dot);
-    const date = document.createElement('span');
-    date.className = 'cal-list-date';
-    const end = forsideEventEnd(ev);
-    date.textContent = end === ev.date ? formatDaDateShort(ev.date) : `${formatDaDateShort(ev.date)}-${formatDaDateShort(end)}`;
-    meta.appendChild(date);
-    const time = document.createElement('span');
-    time.className = 'cal-list-time';
-    time.textContent = ev.start ? (ev.end ? `${ev.start}-${ev.end}` : ev.start) : '';
-    meta.appendChild(time);
-    row.appendChild(meta);
-
-    const content = document.createElement('span');
-    content.className = 'cal-list-content';
-    const title = document.createElement('span');
-    title.className = 'cal-list-title';
-    title.textContent = ev.title;
-    content.appendChild(title);
-    if (ev.location || ev.note) {
-      const note = document.createElement('span');
-      note.className = 'cal-list-note';
-      note.textContent = ev.location && ev.note ? `${ev.location}: ${ev.note}` : (ev.location || ev.note);
-      content.appendChild(note);
-    }
-    row.appendChild(content);
+    const row = calListRow(ev, { href });
+    row.classList.add('hf-upcoming-row');
     container.appendChild(row);
   }
 }

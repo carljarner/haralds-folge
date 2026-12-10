@@ -477,16 +477,22 @@ body {
   margin-top: 1.5rem;
 }
 
-/* Site-wide floor for every newly-styled square button (Manus excepted —
-   it has its own sizing system), matched to Budget's own "Rediger" button
-   on the main sheet — the reference size the rest of the site now floors
-   to. Longer labels still grow past it naturally; this only stops a short
-   one (e.g. "Slet" next to "Annuller") from looking noticeably lighter/
-   narrower than its neighbor. A handful of modals with their own explicit
-   corner layout (.cal-event-actions, .faelles-connect-modal .login-actions)
-   override both this and justify-content above. */
+/* A floor for every square modal button: longer labels still grow past
+   it, but a short one (e.g. "Slet" next to "Annuller") doesn't look
+   lighter or narrower than its neighbour. */
 .login-actions > button {
   min-width: 5rem;
+}
+
+/* An editor's Slet/Gem in the corners (Kalender's event, Admin's
+   document), added by the caller with actions.classList. A new event has
+   only Gem: :has(> :only-child) keeps that single button centered. */
+.login-actions.site-actions-split {
+  justify-content: space-between;
+}
+
+.login-actions.site-actions-split:has(> :only-child) {
+  justify-content: center;
 }
 
 /* The plain login modal (openLoginModal in site.js, not one of

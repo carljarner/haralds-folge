@@ -1,7 +1,7 @@
 /* =========================================================
    Haralds Følge – Shared helpers for the data-driven pages
-   (Kalender, Generalforsamling, Admin). Copied from MatRevy's
-   js/site-utils.js and trimmed to what this site uses.
+   (Forside, Kalender, Generalforsamling, Admin). Copied from
+   MatRevy's js/site-utils.js and trimmed to what this site uses.
 
    Loaded AFTER site.js (uses SITE_API_ENDPOINT/getSiteAuth).
 
@@ -26,6 +26,12 @@ function parseIsoDate(iso) {
   return new Date(y, m - 1, d);
 }
 
+// A local Date as 'YYYY-MM-DD' (the inverse of parseIsoDate).
+function toIsoDate(d) {
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 function formatDaDate(iso) {
   const d = parseIsoDate(iso);
   return `${d.getDate()}. ${DA_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
@@ -37,40 +43,15 @@ function formatDaDateShort(iso) {
 }
 
 function todayIso() {
-  const d = new Date();
-  const pad = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return toIsoDate(new Date());
 }
 
-function nowIso() {
-  const d = new Date();
-  const pad = n => String(n).padStart(2, '0');
-  return `${todayIso()}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-}
-
-// Like parseIsoDate but also reads an optional THH:MM(:SS) suffix — still
-// always constructs from parts, never `new Date(isoString)`, for the same
-// UTC-shift reason. Tolerates a bare date-only string (time defaults to 0).
-function parseIsoDateTime(iso) {
-  const [datePart, timePart] = iso.split('T');
-  const [y, m, d] = datePart.split('-').map(Number);
-  const [h, mi, s] = (timePart || '0:0:0').split(':').map(Number);
-  return new Date(y, m - 1, d, h || 0, mi || 0, s || 0);
-}
-
+// 'YYYY-MM-DDTHH:MM(:SS)' -> "10. december 2026 kl. 14:30". The time is
+// read off the string, never via `new Date(isoString)`, for the same
+// UTC-shift reason as parseIsoDate.
 function formatDaDateTime(iso) {
-  const d = parseIsoDateTime(iso);
-  const pad = n => String(n).padStart(2, '0');
-  const datePart = iso.split('T')[0];
-  return `${formatDaDate(datePart)} kl. ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-// Like formatDaDateTime, but tolerates a bare date (no `T` suffix) instead
-// of defaulting the missing time to midnight — for a field like Formularer's
-// deadline, where a time is optional and "kl. 00:00" would misread as a
-// real deadline time rather than "no time set".
-function formatDaDateMaybeTime(iso) {
-  return iso.includes('T') ? formatDaDateTime(iso) : formatDaDate(iso);
+  const [datePart, timePart = ''] = iso.split('T');
+  return `${formatDaDate(datePart)} kl. ${timePart.slice(0, 5)}`;
 }
 
 // ── Toast (brief bottom-of-page confirmation) ─────────────────
@@ -105,8 +86,8 @@ function siteShowToast(message) {
 const SITE_NOT_LOGGED_IN = 'Du er ikke logget ind. Log ind og prøv igen.';
 
 function siteLoginPassword() {
-  const auth = (typeof getSiteAuth === 'function') ? getSiteAuth() : null;
-  return auth && auth.password ? auth.password : '';
+  const auth = getSiteAuth();
+  return auth ? auth.password : '';
 }
 
 async function siteApi(action, fields = {}) {
@@ -172,54 +153,24 @@ async function siteSaveListResource(resource, listKey, update) {
   }
 }
 
-// ── Override persistence (survive a refresh during the few-second embed regen) ──
-// A save sets a page's in-memory shadow (postsOverride/calendarOverride/
-// archiveOverride) so the saving tab sees its own change immediately,
-// without waiting for the server's worker to regenerate the embedded data
-// file (a few seconds after the save). These two helpers back that shadow with
-// localStorage so it also survives a refresh during that window — trusted
-// for SITE_OVERRIDE_TTL_MS, so a tab reopened well later falls back to the
-// real embedded data instead of masking someone else's concurrent edit
-// behind a stale snapshot. manus-data.js's shadow deliberately stays
-// in-memory-only and does not use these.
-const SITE_OVERRIDE_TTL_MS = 30 * 1000;
-
-function siteSaveOverride(resource, data) {
-  const key = `haralds-override-${resource}`;
-  try {
-    if (data == null) {
-      localStorage.removeItem(key);
-    } else {
-      localStorage.setItem(key, JSON.stringify({ data, savedAt: Date.now() }));
-    }
-  } catch (e) { /* storage unavailable/full — override just won't survive a refresh */ }
-}
-
-function siteLoadOverride(resource) {
-  const key = `haralds-override-${resource}`;
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed.savedAt !== 'number' || Date.now() - parsed.savedAt > SITE_OVERRIDE_TTL_MS) {
-      localStorage.removeItem(key);
-      return null;
-    }
-    return parsed.data;
-  } catch (e) {
-    return null;
-  }
+// ── Buttons ──────────────────────────────────────────────────
+// A square coloured modal button, styled by style.css's shared
+// .site-btn-success/-danger/-warm (blue .site-btn-primary is the login
+// button's). variant defaults to 'site-btn-warm' (e.g. Annuller).
+function sitePillBtn(label, variant = 'site-btn-warm') {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = variant;
+  btn.textContent = label;
+  return btn;
 }
 
 // ── Edit modal ───────────────────────────────────────────────
 // Imperative overlay in the openLoginModal (site.js) style.
 // Returns { overlay, modal, form, error, actions, close } — the
 // caller appends its own fields to `form` and buttons to `actions`.
-// Optional `opts`: `beforeClose()` runs before a user-initiated close
-// (backdrop click here, plus ✕/Escape in siteOpenModalWithClose) and can
-// return false to keep the modal open (e.g. to ask about unsaved changes);
-// `onClose()` runs whenever the modal actually closes. The returned `close`
-// always closes; `requestClose` goes through `beforeClose`.
+// No heading when `titleText` is empty (the confirm dialog). Optional
+// `opts.onClose()` runs whenever the modal closes.
 function siteOpenEditModal(titleText, opts = {}) {
   const overlay = document.createElement('div');
   overlay.className = 'login-overlay';
@@ -227,9 +178,11 @@ function siteOpenEditModal(titleText, opts = {}) {
   const modal = document.createElement('div');
   modal.className = 'login-modal edit-modal';
 
-  const heading = document.createElement('h2');
-  heading.textContent = titleText;
-  modal.appendChild(heading);
+  if (titleText) {
+    const heading = document.createElement('h2');
+    heading.textContent = titleText;
+    modal.appendChild(heading);
+  }
 
   const form = document.createElement('div');
   modal.appendChild(form);
@@ -250,10 +203,6 @@ function siteOpenEditModal(titleText, opts = {}) {
     overlay.remove();
     if (opts.onClose) opts.onClose();
   }
-  function requestClose() {
-    if (opts.beforeClose && opts.beforeClose() === false) return;
-    close();
-  }
   // A click event's target can be the overlay even when the drag that
   // produced it started inside the modal — e.g. dragging a <textarea>'s
   // resize handle, or selecting text, past the modal's edge and releasing
@@ -263,26 +212,22 @@ function siteOpenEditModal(titleText, opts = {}) {
   // click from a drag that merely ends there.
   let backdropMousedown = false;
   overlay.addEventListener('mousedown', (e) => { backdropMousedown = e.target === overlay; });
-  overlay.addEventListener('click', (e) => { if (e.target === overlay && backdropMousedown) requestClose(); });
+  overlay.addEventListener('click', (e) => { if (e.target === overlay && backdropMousedown) close(); });
 
-  return { overlay, modal, form, error, actions, close, requestClose };
+  return { overlay, modal, form, error, actions, close };
 }
 
 // Variant of siteOpenEditModal with an X-close button top-right instead of
 // a "Luk"/"Annuller" button in the actions row, plus Escape-to-close.
 // Returns the same shape (minus `overlay`, which callers don't need here).
-function siteOpenModalWithClose(titleText, opts = {}) {
-  const { modal, form, error, actions, close, requestClose } = siteOpenEditModal(titleText, {
-    beforeClose: opts.beforeClose,
-    onClose() {
-      document.removeEventListener('keydown', onKeydown);
-      if (opts.onClose) opts.onClose();
-    },
+function siteOpenModalWithClose(titleText) {
+  const { modal, form, error, actions, close } = siteOpenEditModal(titleText, {
+    onClose() { document.removeEventListener('keydown', onKeydown); },
   });
   modal.classList.add('site-modal');
 
   function onKeydown(e) {
-    if (e.key === 'Escape') requestClose();
+    if (e.key === 'Escape') close();
   }
   document.addEventListener('keydown', onKeydown);
 
@@ -291,10 +236,44 @@ function siteOpenModalWithClose(titleText, opts = {}) {
   closeX.className = 'site-modal-close';
   closeX.textContent = '✕';
   closeX.setAttribute('aria-label', 'Luk');
-  closeX.addEventListener('click', requestClose);
+  closeX.addEventListener('click', close);
   modal.insertBefore(closeX, modal.firstChild);
 
   return { modal, form, error, actions, close };
+}
+
+// Styled "Er du sikker?" dialog instead of the native confirm(). It opens
+// on top of whatever is open (an editor stays beneath it, so Annuller
+// returns there). `onConfirm()` does the work and resolves to {ok,
+// message}: ok closes the dialog, otherwise the message is shown and the
+// button can be pressed again.
+function siteOpenConfirm({ text, sub, confirmLabel = 'Slet', onConfirm }) {
+  const { modal, form, error, actions, close } = siteOpenEditModal('');
+  modal.classList.add('site-confirm-modal');
+
+  const info = document.createElement('p');
+  info.className = 'site-confirm-text';
+  info.textContent = text;
+  form.appendChild(info);
+  if (sub) {
+    const subText = document.createElement('p');
+    subText.className = 'site-confirm-sub';
+    subText.textContent = sub;
+    form.appendChild(subText);
+  }
+
+  const cancel = sitePillBtn('Annuller');
+  cancel.addEventListener('click', close);
+  const confirm = sitePillBtn(confirmLabel, 'site-btn-danger');
+  confirm.addEventListener('click', async () => {
+    confirm.disabled = true;
+    error.textContent = '';
+    const result = await onConfirm();
+    if (result.ok) { close(); return; }
+    confirm.disabled = false;
+    error.textContent = result.message || '';
+  });
+  actions.append(cancel, confirm);
 }
 
 // Labeled field helper for the edit modal: returns the wrapper div
@@ -318,11 +297,9 @@ function siteEditField(labelText, inputEl) {
 // plain element augmented with a `.value` getter/setter (ISO date,
 // 'HH:MM'/'', or the chosen option's value) and a dispatched
 // 'change' event on selection, so call sites use them exactly like
-// a native input/select. Originally grown for Kalender's editor;
-// promoted here so every page's dropdowns/date/time fields share
-// the same look (Kalender's own category picker, which needs a
-// colored dot per option, stays in calendar.js but builds on the
-// siteOpenFieldPopup primitive below).
+// a native input/select. Kalender's category picker, which needs a
+// coloured dot per option, stays in calendar.js but builds on
+// siteFieldButton and siteOpenFieldPopup below.
 let siteFieldPopupClose = null; // the one currently-open popup's close fn, if any
 let siteFieldPopupAnchor = null; // the button that currently owns the open popup, if any
 
@@ -387,6 +364,22 @@ function siteOpenFieldPopup(anchor, pop) {
   return close;
 }
 
+// The closed look every dropdown-style field shares: a button showing the
+// current value, with a ▾ at the right. Returns {btn, text}; the caller
+// fills `text` and gives `btn` its `.value`.
+function siteFieldButton() {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'site-field-btn';
+  const text = document.createElement('span');
+  text.className = 'site-field-text';
+  const chevron = document.createElement('span');
+  chevron.className = 'site-field-chevron';
+  chevron.textContent = '▾';
+  btn.append(text, chevron);
+  return { btn, text };
+}
+
 // Mini month-grid popup — same day-grid math as calendar.js's month view,
 // but its own compact rendering with no event chips, just pick-a-day.
 function siteOpenDatePicker(anchor, currentIso, onSelect) {
@@ -433,14 +426,13 @@ function siteOpenDatePicker(anchor, currentIso, onSelect) {
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     const totalCells = Math.ceil((firstOffset + daysInMonth) / 7) * 7;
     const today = todayIso();
-    const pad = n => String(n).padStart(2, '0');
     for (let i = 0; i < totalCells; i++) {
       const dayNum = i - firstOffset + 1;
       if (dayNum < 1 || dayNum > daysInMonth) {
         grid.appendChild(document.createElement('span'));
         continue;
       }
-      const iso = `${viewYear}-${pad(viewMonth + 1)}-${pad(dayNum)}`;
+      const iso = toIsoDate(new Date(viewYear, viewMonth, dayNum));
       const day = document.createElement('button');
       day.type = 'button';
       day.className = 'site-dp-day';
@@ -466,16 +458,7 @@ function siteOpenDatePicker(anchor, currentIso, onSelect) {
 }
 
 function siteCreateDateField(initialIso) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'site-field-btn';
-  const text = document.createElement('span');
-  text.className = 'site-field-text';
-  const chevron = document.createElement('span');
-  chevron.className = 'site-field-chevron';
-  chevron.textContent = '▾';
-  btn.appendChild(text);
-  btn.appendChild(chevron);
+  const { btn, text } = siteFieldButton();
 
   let _value = initialIso || '';
   function render() {
@@ -500,8 +483,8 @@ function siteCreateDateField(initialIso) {
   return btn;
 }
 
-// Flat, scrollable list of quarter-hour times (matching Øveplan's own
-// 15-min step convention) plus a clear row, since start/end are optional.
+// Flat, scrollable list of quarter-hour times plus a clear row, since
+// start/end are optional.
 function siteTimeOptions() {
   const opts = [];
   for (let h = 0; h < 24; h++) {
@@ -510,11 +493,7 @@ function siteTimeOptions() {
   return opts;
 }
 
-// `opts.endOfDayOption` pins an always-visible "23:59" row below the
-// scrollable 15-min list (mirrors "Ingen tid" pinned above it) — used by
-// Formularer's deadline field, where a deadline genuinely open "through the
-// end of the day" needs an exact time the 15-min grid can't express.
-function siteOpenTimePicker(anchor, currentValue, onSelect, opts) {
+function siteOpenTimePicker(anchor, currentValue, onSelect) {
   const pop = document.createElement('div');
   pop.className = 'site-field-pop site-tp-pop';
 
@@ -540,16 +519,6 @@ function siteOpenTimePicker(anchor, currentValue, onSelect, opts) {
     list.appendChild(row);
   }
 
-  if (opts && opts.endOfDayOption) {
-    const endRow = document.createElement('button');
-    endRow.type = 'button';
-    endRow.className = 'site-list-row site-tp-end';
-    endRow.textContent = '23:59';
-    if (currentValue === '23:59') { endRow.classList.add('site-list-selected'); selectedRow = endRow; }
-    endRow.addEventListener('click', () => { close(); onSelect('23:59'); });
-    pop.appendChild(endRow);
-  }
-
   const close = siteOpenFieldPopup(anchor, pop);
   if (selectedRow) selectedRow.scrollIntoView({ block: 'center' });
 }
@@ -567,31 +536,6 @@ function siteParseTimeInput(raw) {
   const min = parseInt(m[2], 10);
   if (h > 23 || min > 59) return null;
   return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-}
-
-// Built via createElementNS (not innerHTML — the page's DOM-building rule
-// applies to markup fragments same as to data) so the toggle reads as a
-// clock, echoing the native time input's old picker icon.
-function siteClockIcon() {
-  const svgNS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(svgNS, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('width', '15');
-  svg.setAttribute('height', '15');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.3');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  const circle = document.createElementNS(svgNS, 'circle');
-  circle.setAttribute('cx', '8');
-  circle.setAttribute('cy', '8');
-  circle.setAttribute('r', '6.5');
-  svg.appendChild(circle);
-  const hands = document.createElementNS(svgNS, 'path');
-  hands.setAttribute('d', 'M8 4.5V8l2.8 1.6');
-  svg.appendChild(hands);
-  return svg;
 }
 
 // A typeable text field (unlike the date field — free typing plus a picker
@@ -650,66 +594,9 @@ function siteCreateTimeField(initialValue) {
   return wrap;
 }
 
-// A date field that folds a deadline's optional time into the same button
-// (Formularer's "Frist") rather than a separate field: picking a day
-// re-opens the SAME popup one step further, as a time list — "Ingen tid"
-// there keeps it a date-only deadline, any other row appends a time.
-// Value is a bare 'YYYY-MM-DD' or a 'YYYY-MM-DDTHH:MM' pair, matching
-// parseIsoDateTime's own format. The date is applied (and 'change' fires)
-// as soon as a day is picked, before the time step even opens, so
-// dismissing the time step (Escape/outside click) still keeps that date —
-// it only refines an already-committed pick, never gates it.
-function siteCreateDateTimeField(initialValue) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'site-field-btn';
-  const text = document.createElement('span');
-  text.className = 'site-field-text';
-  const chevron = document.createElement('span');
-  chevron.className = 'site-field-chevron';
-  chevron.textContent = '▾';
-  btn.appendChild(text);
-  btn.appendChild(chevron);
-
-  let _value = initialValue || '';
-  function render() {
-    if (!_value) {
-      text.textContent = 'Vælg dato';
-      text.classList.add('site-field-placeholder');
-      return;
-    }
-    text.classList.remove('site-field-placeholder');
-    text.textContent = formatDaDateMaybeTime(_value);
-  }
-  Object.defineProperty(btn, 'value', {
-    get() { return _value; },
-    set(v) { _value = v || ''; render(); },
-  });
-  render();
-
-  btn.addEventListener('click', () => {
-    siteToggleFieldPopup(btn, () => {
-      const [currentDate, currentTime] = _value.split('T');
-      siteOpenDatePicker(btn, currentDate || '', (iso) => {
-        _value = currentTime ? `${iso}T${currentTime}` : iso;
-        render();
-        btn.dispatchEvent(new Event('change'));
-        siteOpenTimePicker(btn, currentTime || '', (t) => {
-          _value = t ? `${iso}T${t}` : iso;
-          render();
-          btn.dispatchEvent(new Event('change'));
-        }, { endOfDayOption: true });
-      });
-    });
-  });
-  return btn;
-}
-
-// Generic dropdown popup: `options` is [{value, label}]. For a plain
-// <select> replacement with no per-option colour (Forside's Synlighed
-// field, Budget's category fields) — see calendar.js's
-// openCalCategoryPicker/calCreateCategoryField for the coloured-dot
-// variant, built on the siteOpenFieldPopup primitive above.
+// Generic dropdown popup: `options` is [{value, label}]. A plain <select>
+// replacement with no per-option colour (Admin's "Hvor" field); see
+// calendar.js's calCreateCategoryField for the coloured-dot variant.
 function siteOpenDropdownPicker(anchor, options, currentValue, onSelect) {
   const pop = document.createElement('div');
   pop.className = 'site-field-pop site-dd-pop';
@@ -727,22 +614,13 @@ function siteOpenDropdownPicker(anchor, options, currentValue, onSelect) {
   const close = siteOpenFieldPopup(anchor, pop);
 }
 
-function siteCreateDropdownField(options, initialValue, placeholder) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'site-field-btn';
-  const text = document.createElement('span');
-  text.className = 'site-field-text';
-  const chevron = document.createElement('span');
-  chevron.className = 'site-field-chevron';
-  chevron.textContent = '▾';
-  btn.appendChild(text);
-  btn.appendChild(chevron);
+function siteCreateDropdownField(options, initialValue) {
+  const { btn, text } = siteFieldButton();
 
   let _value = initialValue != null ? initialValue : '';
   function render() {
     const opt = options.find((o) => o.value === _value);
-    text.textContent = opt ? opt.label : (placeholder || 'Vælg');
+    text.textContent = opt ? opt.label : 'Vælg';
     text.classList.toggle('site-field-placeholder', !opt);
   }
   Object.defineProperty(btn, 'value', {
@@ -763,50 +641,9 @@ function siteCreateDropdownField(options, initialValue, placeholder) {
   return btn;
 }
 
-// ── Collapsible header row ───────────────────────────────────
-// The shared .site-collapse toggle (style.css): <tag class=
-// "site-collapse-heading"><button class="site-collapse" aria-expanded>
-// <span class="site-chevron">▾</span><span>title</span></button></tag>.
-// The whole row is the click target; the chevron rotates via
-// aria-expanded. `body` (optional) is hidden while collapsed;
-// onToggle(open) runs after each click (e.g. to remember the state).
-// `title` may be a string or a node (e.g. a title with a count beside it).
-function siteCollapseHeading(tag, title, { open = true, body = null, onToggle = null, className = '' } = {}) {
-  const heading = document.createElement(tag);
-  heading.className = 'site-collapse-heading' + (className ? ` ${className}` : '');
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'site-collapse';
-  const chevron = document.createElement('span');
-  chevron.className = 'site-chevron';
-  chevron.setAttribute('aria-hidden', 'true');
-  chevron.textContent = '▾';
-  const label = document.createElement('span');
-  label.className = 'site-collapse-title';
-  if (typeof title === 'string') label.textContent = title;
-  else if (title) label.appendChild(title);
-  button.append(chevron, label);
-  heading.appendChild(button);
-  let isOpen = open;
-  const apply = () => {
-    button.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    if (body) body.hidden = !isOpen;
-  };
-  button.addEventListener('click', () => {
-    isOpen = !isOpen;
-    apply();
-    if (onToggle) onToggle(isOpen);
-  });
-  apply();
-  return { heading, button };
-}
-
-// ── Edit-mode toggle (pencil → check) ────────────────────────
-// The card-head button that turns a card's in-place editing on and off
-// (CLAUDE.md "Site-wide components"): a pencil while reading, an amber
-// check mark while editing. `editing` picks the icon; onClick decides
-// what a click does (enter edit mode, or save and leave it). Labels are
-// the tooltip/aria-label.
+// ── Icons ────────────────────────────────────────────────────
+// Small stroked line icons on a 16 px grid, built via createElementNS
+// (the no-innerHTML rule applies to markup fragments too).
 function siteIcon(size, strokeWidth, paths) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
@@ -827,6 +664,22 @@ function siteIcon(size, strokeWidth, paths) {
   return svg;
 }
 
+// The "Rediger" pencil on every edit button.
+function sitePencilIcon() {
+  return siteIcon('15', '1.3', ['M10.5 2.5l3 3-8 8-3.4 0.9 0.9-3.4z', 'M9 4l3 3']);
+}
+
+// The time field's picker toggle, echoing the native time input's clock.
+function siteClockIcon() {
+  return siteIcon('15', '1.3', ['M14.5 8a6.5 6.5 0 1 1-13 0a6.5 6.5 0 1 1 13 0z', 'M8 4.5V8l2.8 1.6']);
+}
+
+// ── Edit-mode toggle (pencil → check) ────────────────────────
+// The card-head button that turns a card's in-place editing on and off
+// (Admin's Adgangskode card): a pencil while reading, a check mark in the
+// accent colour while editing. `editing` picks the icon; onClick decides
+// what a click does (enter edit mode, or save and leave it). Labels are
+// the tooltip/aria-label.
 function siteEditToggle(editing, onClick, { editLabel = 'Rediger', doneLabel = 'Færdig' } = {}) {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -835,9 +688,7 @@ function siteEditToggle(editing, onClick, { editLabel = 'Rediger', doneLabel = '
   btn.title = label;
   btn.setAttribute('aria-label', label);
   btn.setAttribute('aria-pressed', editing ? 'true' : 'false');
-  btn.appendChild(editing
-    ? siteIcon('16', '1.6', ['M3 8.5l3.2 3.2L13 5'])
-    : siteIcon('15', '1.3', ['M10.5 2.5l3 3-8 8-3.4 0.9 0.9-3.4z', 'M9 4l3 3']));
+  btn.appendChild(editing ? siteIcon('16', '1.6', ['M3 8.5l3.2 3.2L13 5']) : sitePencilIcon());
   btn.addEventListener('click', onClick);
   return btn;
 }
