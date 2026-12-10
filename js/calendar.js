@@ -4,9 +4,11 @@
    Revyugen cards). Month grid + list view over CALENDAR_DATA
    (js/calendar-data.js, generated from calendar.json); the board
    adds/edits/deletes events, saved with siteSaveListResource
-   ('calendar' resource in server/api.php). Forside loads this file
-   too, for the helpers and calListRow (js/forside.js); the page
-   itself only starts where #cal-view exists.
+   ('calendar' resource in server/api.php). Multi-day events are
+   bars across the week rows of the month grid.
+   Forside loads this file too, for the helpers and calListRow
+   (js/forside.js); the page itself only starts where #cal-view
+   exists.
 
    DOM is built via createElement/textContent only, no innerHTML.
    ========================================================= */
@@ -62,19 +64,6 @@ function calDaysBetweenIso(startIso, endIso) {
 function calAddDaysIso(iso, days) {
   const d = parseIsoDate(iso);
   return toIsoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
-}
-
-// Every ISO date an event spans (inclusive) — used to place a multi-day event
-// on each day it covers in the month grid.
-function calDateRangeIso(startIso, endIso) {
-  const dates = [];
-  let d = parseIsoDate(startIso);
-  const end = parseIsoDate(endIso);
-  while (d <= end) {
-    dates.push(toIsoDate(d));
-    d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
-  }
-  return dates;
 }
 
 // ── View state ───────────────────────────────────────────────
@@ -147,14 +136,21 @@ function renderMonthView(container) {
   document.getElementById('cal-month-label').textContent =
     `${DA_MONTHS[calState.month]} ${calState.year}`;
 
-  // Index events by date for the visible month in one pass. Multi-day events
-  // are placed on every date they span, not just their start date.
+  const firstOffset = (new Date(calState.year, calState.month, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(calState.year, calState.month + 1, 0).getDate();
+  const monthStart = toIsoDate(new Date(calState.year, calState.month, 1));
+  const monthEnd = toIsoDate(new Date(calState.year, calState.month, daysInMonth));
+
+  // One pass over the events touching this month: single-day events by
+  // date (chips in their day), multi-day ones as spans (bars).
   const byDate = new Map();
+  const spans = [];
   for (const ev of getSortedEvents()) {
-    for (const iso of calDateRangeIso(ev.date, calEventEndDate(ev))) {
-      if (!byDate.has(iso)) byDate.set(iso, []);
-      byDate.get(iso).push(ev);
-    }
+    const end = calEventEndDate(ev);
+    if (end < monthStart || ev.date > monthEnd) continue;
+    if (end !== ev.date) { spans.push(ev); continue; }
+    if (!byDate.has(ev.date)) byDate.set(ev.date, []);
+    byDate.get(ev.date).push(ev);
   }
 
   const wrap = document.createElement('div');
@@ -166,6 +162,8 @@ function renderMonthView(container) {
   // by screen width (≤719px, the site-wide mobile breakpoint) rather than
   // a JS resize listener — spelled out ("mandag") whenever there's room,
   // abbreviated on narrow screens where the grid columns are tight.
+  const weekdays = document.createElement('div');
+  weekdays.className = 'cal-weekdays';
   for (let i = 0; i < DA_WEEKDAYS_SHORT.length; i++) {
     const cell = document.createElement('div');
     cell.className = 'cal-weekday';
@@ -177,54 +175,129 @@ function renderMonthView(container) {
     short.textContent = DA_WEEKDAYS_SHORT[i];
     cell.appendChild(full);
     cell.appendChild(short);
-    grid.appendChild(cell);
+    weekdays.appendChild(cell);
   }
+  grid.appendChild(weekdays);
 
-  const firstOffset = (new Date(calState.year, calState.month, 1).getDay() + 6) % 7;
-  const daysInMonth = new Date(calState.year, calState.month + 1, 0).getDate();
-  const totalCells = Math.ceil((firstOffset + daysInMonth) / 7) * 7;
-  const today = todayIso();
-
-  for (let i = 0; i < totalCells; i++) {
-    const dayNum = i - firstOffset + 1;
-    const cell = document.createElement('div');
-    if (dayNum < 1 || dayNum > daysInMonth) {
-      cell.className = 'cal-day cal-day-blank';
-      grid.appendChild(cell);
-      continue;
+  const weeks = Math.ceil((firstOffset + daysInMonth) / 7);
+  for (let w = 0; w < weeks; w++) {
+    // The ISO date in each column, '' for the blank days outside the month.
+    const days = [];
+    for (let c = 0; c < 7; c++) {
+      const dayNum = w * 7 + c - firstOffset + 1;
+      days.push(dayNum >= 1 && dayNum <= daysInMonth
+        ? toIsoDate(new Date(calState.year, calState.month, dayNum)) : '');
     }
-    const iso = toIsoDate(new Date(calState.year, calState.month, dayNum));
-    cell.className = 'cal-day' + (iso === today ? ' cal-today' : '');
-
-    const num = document.createElement('div');
-    num.className = 'cal-day-num';
-    num.textContent = dayNum;
-    cell.appendChild(num);
-
-    for (const ev of byDate.get(iso) || []) {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = `cal-chip ${calCategoryClass(ev.category)}`;
-      chip.title = ev.title;
-      // Time and title are separate spans (not one textContent string) so
-      // calendar.css's mobile block can hide just the time and let the
-      // title use the full chip width.
-      if (ev.start) {
-        const timeSpan = document.createElement('span');
-        timeSpan.className = 'cal-chip-time';
-        timeSpan.textContent = ev.start + ' ';
-        chip.appendChild(timeSpan);
-      }
-      chip.appendChild(document.createTextNode(ev.title));
-      chip.addEventListener('click', () => openEventDetail(ev));
-      cell.appendChild(chip);
-    }
-
-    grid.appendChild(cell);
+    grid.appendChild(renderMonthWeek(days, spans, byDate));
   }
 
   wrap.appendChild(grid);
   container.appendChild(wrap);
+}
+
+// One week row of the month grid, its own 7-column CSS grid: row 1 holds
+// the day numbers, then one row ("lane") per stacked bar, then each day's
+// single-day chips. The day cells span every row and draw the borders, so
+// a bar runs unbroken across the days it covers (cut at the month's edge,
+// and squared off where it carries on into the week before or after).
+function renderMonthWeek(days, spans, byDate) {
+  const inMonth = days.filter(Boolean);
+  const first = inMonth[0];
+  const last = inMonth[inMonth.length - 1];
+
+  const bars = [];
+  for (const ev of spans) {
+    const end = calEventEndDate(ev);
+    if (end < first || ev.date > last) continue;
+    const from = ev.date > first ? ev.date : first;
+    const to = end < last ? end : last;
+    bars.push({
+      ev,
+      col: days.indexOf(from),
+      span: calDaysBetweenIso(from, to) + 1,
+      before: ev.date < from,
+      after: end > to,
+    });
+  }
+  // Greedy lanes: earliest bar first (the longer one when two start on the
+  // same day), each into the top lane that is free by its first column.
+  bars.sort((a, b) => a.col - b.col || b.span - a.span);
+  const laneFreeFrom = [];
+  for (const bar of bars) {
+    let lane = laneFreeFrom.findIndex(free => free <= bar.col);
+    if (lane === -1) { lane = laneFreeFrom.length; laneFreeFrom.push(0); }
+    laneFreeFrom[lane] = bar.col + bar.span;
+    bar.lane = lane;
+  }
+  const lanes = laneFreeFrom.length;
+
+  const week = document.createElement('div');
+  week.className = 'cal-week';
+  week.style.gridTemplateRows = ['auto'].concat(Array(lanes).fill('auto'), ['1fr']).join(' ');
+  const today = todayIso();
+
+  days.forEach((iso, c) => {
+    const cell = document.createElement('div');
+    cell.className = 'cal-day' + (iso ? '' : ' cal-day-blank');
+    cell.style.gridColumn = String(c + 1);
+    week.appendChild(cell);
+  });
+
+  days.forEach((iso, c) => {
+    if (!iso) return;
+    const head = document.createElement('div');
+    head.className = 'cal-day-head' + (iso === today ? ' cal-today' : '');
+    head.style.gridColumn = String(c + 1);
+    head.style.gridRow = '1';
+    const num = document.createElement('span');
+    num.className = 'cal-day-num';
+    num.textContent = parseIsoDate(iso).getDate();
+    head.appendChild(num);
+    week.appendChild(head);
+  });
+
+  for (const bar of bars) {
+    // The start time only where the event starts, not on its later weeks.
+    const chip = calChip(bar.ev, !bar.before);
+    chip.classList.add('cal-bar');
+    if (bar.before) chip.classList.add('cal-bar-before');
+    if (bar.after) chip.classList.add('cal-bar-after');
+    chip.style.gridColumn = `${bar.col + 1} / span ${bar.span}`;
+    chip.style.gridRow = String(bar.lane + 2);
+    week.appendChild(chip);
+  }
+
+  days.forEach((iso, c) => {
+    const events = iso ? byDate.get(iso) : null;
+    if (!events) return;
+    const stack = document.createElement('div');
+    stack.className = 'cal-day-events';
+    stack.style.gridColumn = String(c + 1);
+    stack.style.gridRow = String(lanes + 2);
+    for (const ev of events) stack.appendChild(calChip(ev, true));
+    week.appendChild(stack);
+  });
+
+  return week;
+}
+
+function calChip(ev, withTime) {
+  const chip = document.createElement('button');
+  chip.type = 'button';
+  chip.className = `cal-chip ${calCategoryClass(ev.category)}`;
+  chip.title = ev.title;
+  // Time and title are separate spans (not one textContent string) so
+  // calendar.css's mobile block can hide just the time and let the
+  // title use the full chip width.
+  if (withTime && ev.start) {
+    const timeSpan = document.createElement('span');
+    timeSpan.className = 'cal-chip-time';
+    timeSpan.textContent = ev.start + ' ';
+    chip.appendChild(timeSpan);
+  }
+  chip.appendChild(document.createTextNode(ev.title));
+  chip.addEventListener('click', () => openEventDetail(ev));
+  return chip;
 }
 
 function renderListView(container) {

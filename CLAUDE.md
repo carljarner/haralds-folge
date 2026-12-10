@@ -50,7 +50,7 @@ README.md is for people; this file is the internals.
 |---|---|---|
 | Forside | `index.html`, `js/forside.js`, `js/calendar.js`, `js/documents.js` | hero, newest vedtægter button, next 5 events (Kalender's `calListRow`; calendar.js only starts its page where `#cal-view` exists) |
 | Støtte, Dækning, Studieaktiviteter, Bestyrelse, Kontakt | `<name>.html` | static text; collapsible cards use `.site-collapse` markup wired by `setupStaticCollapses()` in site.js |
-| Kalender | `kalender.html`, `js/calendar.js`, `css/calendar.css` | MatRevy's Kalender without Gantt/Revyugen |
+| Kalender | `kalender.html`, `js/calendar.js`, `css/calendar.css` | MatRevy's Kalender without Gantt/Revyugen; unlike MatRevy, the month grid draws a multi-day event as one bar across each week row (`renderMonthWeek`) |
 | Generalforsamling | `generalforsamling.html`, `js/documents.js` | lists DOCUMENTS_DATA by section |
 | Admin (bestyrelse) | `admin.html`, `js/admin.js`, `js/documents.js` | documents upload/edit/delete, board password |
 | Kaffe | `kaffe.html` | hidden joke page from the old site, not in the nav; keep it |

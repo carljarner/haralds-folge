@@ -62,12 +62,23 @@
 }
 
 .cal-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
   min-width: 560px;
   border-top: 1px solid var(--border);
   border-left: 1px solid var(--border);
   background: var(--surface);
+}
+
+/* The weekday header and each week are their own 7-column grids, so a
+   week can give its bars rows ("lanes") of their own (calendar.js's
+   renderMonthWeek sets grid-template-rows and each item's place). */
+.cal-weekdays,
+.cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.cal-week {
+  min-height: 84px;
 }
 
 .cal-weekday {
@@ -87,23 +98,32 @@
   display: none;
 }
 
+/* The day's borders and background, under everything else in its column. */
 .cal-day {
+  grid-row: 1 / -1;
   min-width: 0;
-  min-height: 84px;
-  padding: 0.25rem 0.3rem;
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
-  font-size: 0.8rem;
 }
 
 .cal-day-blank {
   background: var(--surface-2);
 }
 
+.cal-day-head {
+  padding: 0.25rem 0.3rem 0;
+  margin-bottom: 0.15rem;
+  line-height: 1.4;
+}
+
 .cal-day-num {
   font-size: 0.75rem;
   color: var(--text-muted);
-  margin-bottom: 0.15rem;
+}
+
+.cal-day-events {
+  min-width: 0;
+  padding: 0 0.3rem 0.25rem;
 }
 
 .cal-today .cal-day-num {
@@ -143,6 +163,29 @@
 .cal-chip:focus-visible {
   outline: 2px solid var(--accent-warm);
   outline-offset: 1px;
+}
+
+/* A multi-day event: one bar across its days in the week. Where it carries
+   on from the week before or into the next, that end is square and runs
+   to the edge of the cell, like a calendar app's. */
+.cal-chip.cal-bar {
+  width: auto;
+  min-width: 0;
+  margin: 0 0.3rem 0.15rem;
+}
+
+.cal-chip.cal-bar-before {
+  margin-left: 0;
+  border-left-width: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  padding-left: calc(0.3rem + 3px);
+}
+
+.cal-chip.cal-bar-after {
+  margin-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 /* Hidden on mobile (below) so the title gets the full chip width instead. */
@@ -347,15 +390,34 @@
     font-size: 0.65rem;
   }
 
-  .cal-day {
+  .cal-week {
     min-height: 54px;
-    padding: 0.15rem 0.2rem;
-    font-size: 0.65rem;
+  }
+
+  .cal-day-head {
+    padding: 0.15rem 0.2rem 0;
+    margin-bottom: 0.1rem;
   }
 
   .cal-day-num {
     font-size: 0.65rem;
-    margin-bottom: 0.1rem;
+  }
+
+  .cal-day-events {
+    padding: 0 0.2rem 0.15rem;
+  }
+
+  .cal-chip.cal-bar {
+    margin: 0 0.2rem 0.1rem;
+  }
+
+  .cal-chip.cal-bar-before {
+    margin-left: 0;
+    padding-left: calc(0.2rem + 3px);
+  }
+
+  .cal-chip.cal-bar-after {
+    margin-right: 0;
   }
 
   .cal-chip {
