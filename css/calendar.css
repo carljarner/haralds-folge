@@ -1,7 +1,7 @@
 /* =========================================================
-   Haralds Følge – Calendar page styles (kalender.html only)
-   Page-scoped like schedule.css; shared shell styles live in
-   style.css.
+   Haralds Følge – Calendar styles: kalender.html, and Forside's
+   upcoming list (the .cal-list-* rows and .cal-dot colours).
+   Shared shell styles live in style.css.
    ========================================================= */
 
 /* --- Toolbar ---------------------------------------------- */
@@ -43,11 +43,6 @@
     border-color: var(--accent-warm);
     color: var(--accent-warm-text);
   }
-}
-
-.cal-month-nav button:focus-visible {
-  outline: 2px solid var(--accent-warm);
-  outline-offset: 2px;
 }
 
 #cal-month-label {
@@ -327,11 +322,9 @@
     justify-content: center;
   }
 
+  /* A wider touch target; the height still matches #cal-subscribe. */
   .cal-month-nav button {
     width: 2.4rem;
-    /* Height still matches #cal-subscribe (unchanged at this breakpoint);
-       only the width grows here for a larger touch target. */
-    height: 24px;
   }
 
   .cal-weekday-full {

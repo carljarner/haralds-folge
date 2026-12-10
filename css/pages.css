@@ -8,13 +8,17 @@
 
 /* --- Header title (a link home) ---------------------------- */
 a.site-title {
-  color: #ffffff;
   text-decoration: none;
 }
 @media (hover: hover) {
   a.site-title:hover { opacity: 0.85; }
 }
-a.site-title:focus-visible {
+
+/* Links that draw their own text (no underline box): a focus ring with
+   the control radius instead of the global outline. */
+a.site-title:focus-visible,
+.hf-doc-link:focus-visible,
+.hf-crumbs a:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
   border-radius: var(--radius);
@@ -45,22 +49,13 @@ a.site-title:focus-visible {
   grid-template-columns: 1fr 1fr;
   gap: 1.25rem;
   align-items: stretch;
+  margin-bottom: 1.25rem;
 }
 .hf-columns.hf-columns-top {
   align-items: start;
 }
 .hf-columns > .card {
   margin-bottom: 0;
-}
-.hf-columns + .card,
-.hf-intro {
-  margin-top: 1.25rem;
-}
-.hf-intro {
-  margin-top: 0;
-}
-.hf-columns {
-  margin-bottom: 1.25rem;
 }
 
 .hf-column-title {
@@ -73,7 +68,8 @@ a.site-title:focus-visible {
 
 /* --- Text pages -------------------------------------------- */
 /* Body text in a card reads as text, not as muted meta (style.css greys
-   every <p> for MatRevy's dense tool pages). */
+   every <p> for MatRevy's dense tool pages). Links in it are style.css's
+   content links. */
 .hf-prose p,
 .hf-fold p {
   color: var(--text);
@@ -82,13 +78,6 @@ a.site-title:focus-visible {
 .hf-prose p:last-child,
 .hf-fold p:last-child {
   margin-bottom: 0;
-}
-.hf-prose a:not([class]),
-.hf-fold a:not([class]),
-.hf-facts a:not([class]) {
-  color: var(--accent-warm-text);
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 
 /* Collapsible cards stacked in a column: tighter than full cards. */
@@ -118,11 +107,15 @@ a.card.hf-link-card:focus-visible {
   box-shadow: var(--focus-ring);
 }
 
-/* --- Bestyrelse -------------------------------------------- */
-.card ul.hf-board {
+/* --- Plain lists in a card (no bullets) -------------------- */
+.card ul.hf-board,
+.card ul.hf-doc-list,
+.card ul.admin-doc-list {
   list-style: none;
   padding-left: 0;
 }
+
+/* --- Bestyrelse -------------------------------------------- */
 .hf-board li {
   padding: 0.15rem 0;
 }
@@ -145,10 +138,6 @@ a.card.hf-link-card:focus-visible {
 }
 
 /* --- Documents --------------------------------------------- */
-.card ul.hf-doc-list {
-  list-style: none;
-  padding-left: 0;
-}
 .hf-doc-list li + li {
   margin-top: 0.35rem;
 }
@@ -164,11 +153,6 @@ a.card.hf-link-card:focus-visible {
 }
 @media (hover: hover) {
   .hf-doc-link:hover span { text-decoration: underline; text-underline-offset: 2px; }
-}
-.hf-doc-link:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-  border-radius: var(--radius);
 }
 .btn-small.hf-doc-button {
   display: inline-flex;
@@ -194,11 +178,6 @@ a.card.hf-link-card:focus-visible {
 }
 @media (hover: hover) {
   .hf-crumbs a:hover { text-decoration: underline; text-underline-offset: 2px; }
-}
-.hf-crumbs a:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-  border-radius: var(--radius);
 }
 
 .card.hf-files-card {
@@ -270,10 +249,10 @@ a.hf-upcoming-row:focus-visible {
 .hf-kaffe-q {
   font-size: 2rem;
 }
-.hf-kaffe-a {
+.hf-kaffe .hf-kaffe-a {
   font-size: 5rem;
   font-weight: bold;
-  color: var(--success) !important;
+  color: var(--success);
   line-height: 1.1;
 }
 
@@ -297,10 +276,6 @@ a.hf-upcoming-row:focus-visible {
   font-size: var(--fs-md);
   font-weight: 600;
   margin: 1.1rem 0 0.4rem;
-}
-.card ul.admin-doc-list {
-  list-style: none;
-  padding-left: 0;
 }
 .admin-doc-row {
   display: flex;
@@ -330,7 +305,6 @@ a.hf-upcoming-row:focus-visible {
   flex: 1;
   max-width: 20rem;
   font-size: var(--fs-lg);
-  font-family: inherit;
 }
 
 /* --- Mobile (≤719px, the site-wide breakpoint) -------------- */
@@ -352,7 +326,7 @@ a.hf-upcoming-row:focus-visible {
   .hf-files-date {
     display: none;
   }
-  .hf-kaffe-a {
+  .hf-kaffe .hf-kaffe-a {
     font-size: 3.5rem;
   }
 }

@@ -2,7 +2,7 @@
    Haralds Følge – Shared Stylesheet (MatRevy's design system)
    ========================================================= */
 
-/* Classic LaTeX (Computer Modern Unicode Serif) font, site-wide. The four
+/* Classic LaTeX (Computer Modern Unicode Serif) font, site-wide. The
    woff2 files are vendored in fonts/computer-modern/ (SIL OFL, licence
    beside them), so the site doesn't depend on a CDN and file:// works
    offline with the same font. */
@@ -26,13 +26,6 @@
   font-weight: normal;
   font-display: swap;
   src: url("../fonts/computer-modern/CMUSerif-Italic.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Computer Modern Serif";
-  font-style: italic;
-  font-weight: bold;
-  font-display: swap;
-  src: url("../fonts/computer-modern/CMUSerif-BoldItalic.woff2") format("woff2");
 }
 
 /* --- Palette ---------------------------------------------
@@ -59,8 +52,6 @@
   --text-muted: #4a5867;     /* muted meta/secondary text (>= 5:1 on every surface) */
   --danger: #c0392b;         /* danger text/border */
   --success: #1a7f37;        /* success/confirm text */
-  --neutral-border: #9ca3af; /* neutral hover border / disabled icon */
-  --danger-bg: #fbf1f0;      /* pale danger background (matches .btn-small-danger:hover) */
   --modal-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); /* standard overlay-modal shadow */
 
   /* Hover shades of the four solid .site-btn-* colours. */
@@ -73,13 +64,11 @@
      (buttons, inputs, pickers, icon buttons), one for cards/popups. */
   --radius: 6px;
   --radius-card: 8px;
-  --radius-pill: 999px;
   --focus-ring: 0 0 0 2px var(--accent-warm-ring); /* the one focus indicator */
   --disabled-opacity: 0.5;
   --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.18);   /* field popups, menus */
   --shadow-toast: 0 4px 14px rgba(0, 0, 0, 0.22); /* toast, stale banner */
   --row-hover: #e8eef5;  /* hover tone of a clickable list row */
-  --progress-track: var(--input-bg);
 
   /* Font-size steps for the shared components (style.css). */
   --fs-xs: 0.75rem;
@@ -93,11 +82,6 @@
   --cat-yellow: #d4a017;  --cat-yellow-bg: #fdf1d6;
   --cat-red: #c0392b;     --cat-red-bg: #fbeae8;
   --cat-purple: #8e44ad;  --cat-purple-bg: #f2e8f6;
-  --cat-teal: #16a085;    --cat-teal-bg: #e3f4f2;
-
-  /* Soft status tints (a light pill with dark text). */
-  --danger-tint: #f6d4cf;  --danger-tint-text: #8e2a1f;
-  --success-tint: #d3ebd4; --success-tint-text: #2e6b34;
 }
 
 /* --- Reset & base ---------------------------------------- */
@@ -125,26 +109,24 @@ body {
 
 /* --- Global focus-visible default -------------------------
    Site-wide fallback: any focusable element with no more specific
-   :focus-visible rule of its own gets an amber ring instead of the
-   browser's default blue. :where() gives this zero specificity, so
-   every real selector — including the semantic red/green/blue
-   exceptions elsewhere on the site — always wins automatically,
-   with no !important or load-order care needed. This also means any
-   new element added later gets an amber ring for free. */
+   :focus-visible rule of its own gets an accent ring instead of the
+   browser's default. :where() gives this zero specificity, so every
+   real selector always wins automatically, with no !important or
+   load-order care needed, and any new element gets the ring for free. */
 :where(a, button, input, textarea, select, summary, [tabindex], [contenteditable="true"]):focus-visible {
   outline: 2px solid var(--accent-warm);
   outline-offset: 2px;
 }
 
 /* --- Scrollbars ------------------------------------------
-   Every scrollbar on the site (page, modals, tables, sheets;
-   vertical and horizontal) in the warm palette instead of the OS
-   grey: a thin rounded tan thumb on a transparent track, amber on
-   hover. scrollbar-width/-color covers Chrome/Firefox; the
-   ::-webkit-scrollbar rules cover Safari (Chrome ignores them once
-   scrollbar-color is set). html/body are left out of the hover rule,
-   since the mouse is always over it and the page's own scrollbar
-   would stay amber. :where() keeps the specificity at zero. */
+   Every scrollbar on the site (page, modals, popups; vertical and
+   horizontal) in the palette instead of the OS grey: a thin rounded
+   thumb on a transparent track, the accent on hover.
+   scrollbar-width/-color covers Chrome/Firefox; the ::-webkit-scrollbar
+   rules cover Safari (Chrome ignores them once scrollbar-color is set).
+   html/body are left out of the hover rule, since the mouse is always
+   over it and the page's own scrollbar would stay coloured. :where()
+   keeps the specificity at zero. */
 :where(*) {
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
@@ -169,7 +151,7 @@ body {
   :where(:not(html, body)):hover {
     scrollbar-color: var(--accent-warm) transparent;
   }
-  /* Safari: amber while the scroll box is hovered, like Chrome/Firefox. */
+  /* Safari: the accent while the scroll box is hovered, like Chrome/Firefox. */
   :where(:not(html, body)):hover::-webkit-scrollbar-thumb,
   :where(*)::-webkit-scrollbar-thumb:hover {
     background: var(--accent-warm);
@@ -178,8 +160,8 @@ body {
 
 /* --- Form-control defaults ---------------------------------
    Zero specificity (:where), so any class rule wins. These are what a
-   brand-new control gets without any page CSS: the site font, the warm
-   text colour, amber checkboxes/radios and a muted placeholder. Only
+   brand-new control gets without any page CSS: the site font, the text
+   colour, accent checkboxes/radios and a muted placeholder. Only
    font-family (not the `font` shorthand): the shorthand would also hand
    every button the body's 1.6 line-height. */
 :where(button, input, select, textarea) {
@@ -200,9 +182,8 @@ body {
 }
 
 /* --- Content links ------------------------------------------
-   Links inside text (auto-linked URLs in Posts/Wiki/Sangere, …): amber
-   and underlined, the same colour once visited. Classed links (nav,
-   cards, buttons) style themselves. */
+   Links inside text: the accent colour and underlined, the same colour
+   once visited. Classed links (nav, cards, buttons) style themselves. */
 :where(a:not([class])),
 .site-link {
   color: var(--accent-warm-text);
@@ -265,26 +246,14 @@ body {
   }
 }
 
-.site-nav > a:focus-visible {
-  outline: 2px solid var(--accent-warm);
-  outline-offset: 2px;
-}
-
-.site-nav > a.active {
+.site-nav > a.active,
+.site-nav-group-btn.active {
   background: rgba(255,255,255,0.15);
   color: #ffffff;
   font-weight: 500;
 }
 
-.site-nav-locked {
-  color: #6e7681;
-  padding: 0.35rem 0.75rem;
-  font-size: 0.9rem;
-  cursor: not-allowed;
-  user-select: none;
-}
-
-/* --- Redskaber-style grouped nav tab (desktop dropdown) ---- */
+/* --- Grouped nav tab (desktop dropdown, e.g. Foreningen) --- */
 .site-nav-group {
   position: relative;
 }
@@ -308,17 +277,6 @@ body {
     background: rgba(255,255,255,0.1);
     color: #ffffff;
   }
-}
-
-.site-nav-group-btn:focus-visible {
-  outline: 2px solid var(--accent-warm);
-  outline-offset: 2px;
-}
-
-.site-nav-group-btn.active {
-  background: rgba(255,255,255,0.15);
-  color: #ffffff;
-  font-weight: 500;
 }
 
 .site-nav-dropdown {
@@ -357,29 +315,6 @@ body {
   .site-login-btn:hover {
     background: rgba(255,255,255,0.2);
   }
-}
-
-/* Level switch (boss/admin "view as"), just left of the login button —
-   and left of the hamburger once the header collapses. It takes the
-   auto margin, so the login button only needs a small gap after it. */
-.site-view-switch {
-  position: relative;
-  margin-left: auto;
-}
-
-.site-view-switch + .site-auth {
-  margin-left: -1.25rem; /* header gap is 2rem */
-}
-
-.site-view-switch .site-nav-dropdown {
-  left: auto;
-  right: 0;
-  min-width: 8rem;
-}
-
-.site-view-switch-btn:focus-visible {
-  outline: 2px solid var(--accent-warm);
-  outline-offset: 2px;
 }
 
 .site-gate-login {
@@ -502,143 +437,43 @@ body {
   justify-content: flex-end;
 }
 
-.site-btn-primary {
-  border-radius: 6px;
-  padding: 0.45rem 0.7rem;
-  font-size: 0.9rem;
-  font-family: inherit;
-  cursor: pointer;
-  background: var(--accent);
-  color: #ffffff;
-  border: none;
-}
-
-@media (hover: hover) {
-  .site-btn-primary:hover { background: var(--accent-hover); }
-}
-.site-btn-primary:disabled { opacity: var(--disabled-opacity); cursor: default; }
-.site-btn-primary:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-/* Solid-red sibling of .site-btn-primary — same tier/shape, for a
-   destructive action that should read as visually equal-weight to a
-   primary save button (e.g. Budget's "Slet budget" next to "Gem budget"). */
-.site-btn-danger {
-  border-radius: 6px;
-  padding: 0.45rem 0.7rem;
-  font-size: 0.9rem;
-  font-family: inherit;
-  cursor: pointer;
-  background: var(--danger);
-  color: #ffffff;
-  border: none;
-}
-
-@media (hover: hover) {
-  .site-btn-danger:hover { background: var(--danger-hover); }
-}
-.site-btn-danger:disabled { opacity: var(--disabled-opacity); cursor: default; }
-.site-btn-danger:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-/* Solid-warm sibling of .site-btn-primary/-danger — same tier/shape, for a
-   secondary (non-save, non-destructive) action that should still read as
-   visually equal-weight, e.g. Budget's "Rediger" next to "Slet"/"Gem". */
-.site-btn-warm {
-  border-radius: 6px;
-  padding: 0.45rem 0.7rem;
-  font-size: 0.9rem;
-  font-family: inherit;
-  cursor: pointer;
-  background: var(--accent-warm-text);
-  color: #ffffff;
-  border: none;
-}
-
-@media (hover: hover) {
-  .site-btn-warm:hover { background: var(--warm-hover); }
-}
-.site-btn-warm:disabled { opacity: var(--disabled-opacity); cursor: default; }
-.site-btn-warm:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-/* Solid-green sibling of .site-btn-primary/-danger/-warm — same tier/
-   shape. Green is every positive/confirm/save action ("Gem", "Indsend",
-   "Betalt", "Forbind"); blue (.site-btn-primary) is reserved for Login
-   and Formularer's "Skabelon". */
+/* The square solid modal buttons: one shape, four colours. Green
+   (.site-btn-success) is every save/confirm, red (-danger) every delete,
+   steel blue (-warm) the rest (Annuller, Rediger, Kopier link), and blue
+   (-primary) the login button. sitePillBtn() in site-utils.js makes them. */
+.site-btn-primary,
+.site-btn-danger,
+.site-btn-warm,
 .site-btn-success {
   border-radius: 6px;
   padding: 0.45rem 0.7rem;
   font-size: 0.9rem;
   font-family: inherit;
   cursor: pointer;
-  background: var(--success);
   color: #ffffff;
   border: none;
 }
 
+.site-btn-primary { background: var(--accent); }
+.site-btn-danger { background: var(--danger); }
+.site-btn-warm { background: var(--accent-warm-text); }
+.site-btn-success { background: var(--success); }
+
 @media (hover: hover) {
+  .site-btn-primary:hover { background: var(--accent-hover); }
+  .site-btn-danger:hover { background: var(--danger-hover); }
+  .site-btn-warm:hover { background: var(--warm-hover); }
   .site-btn-success:hover { background: var(--success-hover); }
 }
-.site-btn-success:disabled { opacity: var(--disabled-opacity); cursor: default; }
-.site-btn-success:focus-visible {
+
+:is(.site-btn-primary, .site-btn-danger, .site-btn-warm, .site-btn-success):disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+:is(.site-btn-primary, .site-btn-danger, .site-btn-warm, .site-btn-success):focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-}
-
-/* --- Oval pill buttons (Arkiv's detail overlay only) -----------
-   Kept solely for Arkiv's link actions (.arkiv-action-btn, archive.css):
-   idle white/cream oval with a thin border, hover/focus-visible only
-   changing border-color. Every other modal uses the square .site-btn-*
-   family above. */
-.site-pill-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  padding: 0.5rem 1.1rem;
-  min-width: 5.8rem;
-  border-radius: 999px;
-  background: var(--input-bg);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-size: 0.9rem;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.site-pill-btn:disabled { opacity: var(--disabled-opacity); cursor: default; }
-.site-pill-primary { color: var(--success); }
-.site-pill-danger  { color: var(--danger); }
-.site-pill-warm    { color: var(--accent-warm-text); }
-
-.site-pill-btn:focus-visible {
-  background: var(--surface-2);
-  border-color: var(--accent-warm);
-  box-shadow: var(--focus-ring);
-  outline: none;
-}
-.site-pill-primary:focus-visible { border-color: var(--success); }
-.site-pill-danger:focus-visible  { border-color: var(--danger); }
-.site-pill-warm:focus-visible    { border-color: var(--accent-warm-text); }
-
-@media (hover: hover) {
-  .site-pill-btn:hover {
-    background: var(--surface-2);
-    border-color: var(--text);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-  }
-  .site-pill-primary:hover { border-color: var(--success); }
-  .site-pill-danger:hover  { border-color: var(--danger); }
-  .site-pill-warm:hover    { border-color: var(--accent-warm-text); }
 }
 
 /* --- Mobile menu (hamburger + overlay) --------------------
@@ -703,20 +538,10 @@ body {
   width: 44px;
   height: 44px;
   border-radius: 6px;
-  outline: none;
-}
-
-.site-menu-close:focus-visible {
-  outline: 2px solid var(--accent-warm);
-  outline-offset: 2px;
 }
 
 .site-header-collapsed .site-menu-btn {
   display: flex;
-}
-
-.site-view-switch ~ .site-menu-btn {
-  margin-left: -0.75rem; /* header gap is 2rem */
 }
 
 .site-menu-nav {
@@ -734,26 +559,7 @@ body {
   border-radius: 6px;
 }
 
-.site-menu-nav a:focus-visible {
-  outline: 2px solid var(--accent-warm);
-  outline-offset: 2px;
-}
-
-.site-menu-nav a.active {
-  background: rgba(255,255,255,0.15);
-  color: #ffffff;
-  font-weight: 500;
-}
-
-.site-menu-nav .site-nav-locked {
-  color: #6e7681;
-  font-size: 1.25rem;
-  padding: 0.75rem 0.5rem;
-  cursor: not-allowed;
-  user-select: none;
-}
-
-/* --- Redskaber-style grouped nav tab (mobile accordion) ---- */
+/* --- Grouped nav tab (mobile accordion) ------------------- */
 .site-menu-nav-group-btn {
   display: block;
   width: 100%;
@@ -768,11 +574,7 @@ body {
   cursor: pointer;
 }
 
-.site-menu-nav-group-btn:focus-visible {
-  outline: 2px solid var(--accent-warm);
-  outline-offset: 2px;
-}
-
+.site-menu-nav a.active,
 .site-menu-nav-group-btn.active {
   background: rgba(255,255,255,0.15);
   color: #ffffff;
@@ -883,10 +685,7 @@ body.site-menu-open {
    picker/dropdown UI off to the OS/browser (a closed shadow root,
    unstylable), so these replace them with popups built from the
    site's own chrome. .site-field-btn mirrors .edit-field input's
-   look so it sits flush in the same form; the trailing ▾ reuses the
-   import tool's chevron affordance rather than inventing a new icon.
-   Originally Kalender-only, now the site-wide standard for any page's
-   dropdowns/date/time fields (Forside, Budget, ...). */
+   look so it sits flush in the same form, with a trailing ▾. */
 .site-field-btn {
   width: 100%;
   display: flex;
@@ -1006,8 +805,8 @@ body.site-menu-open {
   }
 }
 
-/* The toggle sits inside .site-field-combo, which already draws a warm
-   border+ring via :focus-within when the toggle is focused — its own
+/* The toggle sits inside .site-field-combo, which already draws the
+   accent border+ring via :focus-within when the toggle is focused — its own
    outline just needs suppressing so the browser default doesn't show. */
 .site-field-toggle:focus-visible {
   outline: none;
@@ -1016,7 +815,7 @@ body.site-menu-open {
 }
 
 /* Shared popup chrome — position:fixed + left/top set in JS.
-   z-index 210: above login/edit modals (200, see CLAUDE.md's ladder). */
+   z-index 210: above login/edit modals (200; the ladder is in site.js). */
 .site-field-pop {
   z-index: 210;
   background: var(--surface);
@@ -1141,10 +940,6 @@ body.site-menu-open {
   color: var(--text);
   cursor: pointer;
   transition: background 0.15s ease;
-  /* Renders an explicit \n (e.g. Formularer's connect-modal "Title\n(N svar)"
-     labels) as a real line break; a no-\n label is unaffected since a run of
-     ordinary whitespace still collapses to one space either way. */
-  white-space: pre-line;
 }
 
 @media (hover: hover) {
@@ -1163,14 +958,6 @@ body.site-menu-open {
 
 .site-tp-list {
   overflow-y: auto;
-}
-
-.site-tp-end {
-  border-top: 1px solid var(--border);
-  border-radius: 0 0 6px 6px;
-  margin-top: 0.3rem;
-  padding-top: 0.45rem;
-  flex-shrink: 0;
 }
 
 .site-list-selected {
@@ -1212,8 +999,7 @@ body.site-menu-open {
 }
 
 .edit-field input,
-.edit-field textarea,
-.edit-field select {
+.edit-field textarea {
   width: 100%;
   padding: 0.5rem 0.6rem;
   border: 1px solid var(--border);
@@ -1229,12 +1015,10 @@ body.site-menu-open {
   resize: vertical;
 }
 
-/* Boxed fields (modals and forms): an amber border on hover, like the
-   pickers (.site-field-btn), and the amber border + ring while focused
-   (Øveplan styles its own fields in schedule.css). */
+/* Boxed fields (modals and forms): an accent border on hover, like the
+   pickers (.site-field-btn), and the accent border + ring while focused. */
 @media (hover: hover) {
   .edit-field input:not([type="checkbox"]):not([type="radio"]):not(:disabled):hover,
-  .edit-field select:not(:disabled):hover,
   .edit-field textarea:not(:disabled):hover,
   .login-modal input[type="password"]:hover {
     border-color: var(--accent-warm);
@@ -1242,7 +1026,6 @@ body.site-menu-open {
 }
 
 .edit-field input:focus,
-.edit-field select:focus,
 .edit-field textarea:focus,
 .login-modal input[type="password"]:focus {
   outline: none;
@@ -1259,10 +1042,6 @@ body.site-menu-open {
   flex: 1;
 }
 
-.edit-actions-left {
-  margin-right: auto;
-}
-
 /* --- Card header + small admin buttons -------------------- */
 .card-head {
   display: flex;
@@ -1275,11 +1054,6 @@ body.site-menu-open {
   margin-bottom: 0;
 }
 
-/* Bosses' own title heading swaps in a width:100% edit input while
-   editing (js/bosses.js) — as a plain flex item with no explicit size, its
-   width would otherwise resolve from the input's own browser-default size
-   rather than the row's actual available space, clipping the real title.
-   flex:1/min-width:0 lets it claim (and the input then fill) the full row. */
 .btn-small {
   background: var(--input-bg);
   color: var(--text);
@@ -1294,7 +1068,7 @@ body.site-menu-open {
 }
 
 @media (hover: hover) {
-  .btn-small:not(.btn-small-danger):hover {
+  .btn-small:hover {
     background: var(--accent-warm-fill);
     border-color: var(--accent-warm);
     color: var(--accent-warm-text);
@@ -1316,16 +1090,13 @@ body.site-menu-open {
   .btn-small:disabled:hover {
     background: var(--input-bg);
     border-color: var(--border);
-  }
-  .btn-small:not(.btn-small-danger):disabled:hover {
     color: var(--text);
   }
 }
 
-/* Native file input's "Choose file" button, styled to match .btn-small
-   (idle warm-cream fill, warm-amber hover) — the browser-default button
-   otherwise looks out of place next to the rest of the form. Used by
-   posts.js's image picker. */
+/* Native file input's "Choose file" button, styled to match .btn-small:
+   the browser-default button looks out of place next to the rest of the
+   form. Used by Admin's upload. */
 .site-file-input::file-selector-button {
   background: var(--input-bg);
   color: var(--text);
@@ -1347,26 +1118,10 @@ body.site-menu-open {
   }
 }
 
-.btn-small-danger {
-  color: var(--danger);
-  border-color: var(--border);
-}
-
-@media (hover: hover) {
-  .btn-small-danger:hover { background: var(--danger-bg); border-color: #e0b4ae; }
-}
-
-.btn-small-danger:focus-visible {
-  outline: none;
-  border-color: var(--danger);
-  box-shadow: var(--focus-ring);
-}
-
-/* --- Messages -------------------------------------------- */
 /* =========================================================
-   Shared components. Every page (except Øveplan) uses these instead of
-   its own copy, so a new feature gets the site look by using the class.
-   CLAUDE.md's "Site-wide components" lists when to use which.
+   Shared components. Every page uses these instead of its own copy,
+   so a new feature gets the site look by using the class (MatRevy's
+   CLAUDE.md, "Design system", lists when to use which).
    ========================================================= */
 
 /* --- Collapsible header row (.site-collapse + .site-chevron) ----------
@@ -1375,8 +1130,7 @@ body.site-menu-open {
    heading's size. Chevron on the left: one ▾ that rotates while
    collapsed (no glyph swapping). Hover only recolours the chevron; the
    title never changes colour. Other controls in the same row sit outside
-   the button. .site-collapse-icon is the same toggle as a small
-   chevron-only button (e.g. a note's fold). */
+   the button. */
 .site-collapse {
   display: flex;
   align-items: center;
@@ -1392,13 +1146,6 @@ body.site-menu-open {
   color: inherit;
   text-align: left;
   cursor: pointer;
-}
-
-.site-collapse.site-collapse-icon {
-  flex: none;
-  justify-content: center;
-  width: 1.4rem;
-  height: 1.4rem;
 }
 
 .site-collapse:focus-visible {
@@ -1428,8 +1175,8 @@ body.site-menu-open {
   }
 }
 
-/* A collapsible card's heading: h2 > button.site-collapse
-   (siteCollapseHeading() in site-utils.js builds it). */
+/* A collapsible card's heading: h2 > button.site-collapse, written in
+   the page's HTML and wired by setupStaticCollapses() in site.js. */
 .page-content h2.site-collapse-heading,
 .site-collapse-heading {
   margin: 0;
@@ -1443,107 +1190,9 @@ body.site-menu-open {
   margin-top: 0.75rem;
 }
 
-/* --- Boss Box (.site-boss-box) ----------------------------------------
-   Boss/admin settings: always the last card on the page, only as wide as
-   its content, a bare h2 that is the collapse toggle, open on load. */
-.site-boss-box {
-  width: fit-content;
-  min-width: min(100%, 17rem);
-  max-width: 100%;
-}
-
-.site-boss-box .site-boss-hint {
-  margin: 0 0 0.75rem;
-  font-size: 0.9rem;
-  color: var(--text-muted);
-}
-
-/* One setting per row: label left, control right. */
-.site-switch-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.site-switch-row + .site-switch-row {
-  margin-top: 0.6rem;
-}
-
-.site-switch-label {
-  cursor: pointer;
-}
-
-/* --- Toggle switch (.site-switch) ----------------------------------------
-   <label class="site-switch"><input type="checkbox"><span
-   class="site-switch-slider"></span></label>. Off = cream, on = green. */
-.site-switch {
-  position: relative;
-  flex: none;
-  display: inline-block;
-  width: 2.2rem;
-  height: 1.2rem;
-  cursor: pointer;
-}
-
-.site-switch input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.site-switch-slider {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-pill);
-  background: var(--input-bg);
-  border: 1px solid var(--border);
-  pointer-events: none;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-
-.site-switch-slider::before {
-  content: "";
-  position: absolute;
-  top: 1px;
-  left: 1px;
-  width: 0.95rem;
-  height: 0.95rem;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s ease;
-}
-
-.site-switch input:checked + .site-switch-slider {
-  background: var(--success);
-  border-color: var(--success);
-}
-
-.site-switch input:checked + .site-switch-slider::before {
-  transform: translateX(1rem);
-}
-
-.site-switch input:focus-visible + .site-switch-slider {
-  box-shadow: var(--focus-ring);
-}
-
-.site-switch input:disabled,
-.site-switch:has(input:disabled) {
-  cursor: default;
-}
-
-.site-switch input:disabled + .site-switch-slider {
-  opacity: var(--disabled-opacity);
-}
-
 /* --- Segmented toggle (.site-segmented) ---------------------------------
-   Two or three joined buttons, the chosen one solid amber (Kalender's
-   Måned/Liste, Fællesspisning's Madark/Oversigt). */
+   Two or three joined buttons, the chosen one solid accent (Kalender's
+   Måned/Liste). */
 .site-segmented {
   display: inline-flex;
 }
@@ -1594,12 +1243,12 @@ body.site-menu-open {
 }
 
 /* --- Inline field (.site-inline-field) -----------------------------------
-   Sheet cells and in-place titles/text with no label of their own: reads
-   as plain text, a border on hover, the amber border + ring while typing.
+   In-place text with no box of its own (Admin's password): reads as
+   plain text, a border on hover, the accent border + ring while typing.
    The background stays transparent. Add .site-field-labeled when the
-   field sits next to its own label on the page: it also turns cream
-   while focused. Fields in modals and forms are the boxed .edit-field
-   style instead. A page may override width/padding/font-size. */
+   field sits next to its own label on the page: it also gets the input
+   fill while focused. Fields in modals and forms are the boxed
+   .edit-field style instead. */
 .site-inline-field {
   width: 100%;
   min-width: 0;
@@ -1630,27 +1279,24 @@ body.site-menu-open {
   background: var(--input-bg);
 }
 
-/* Read-only (an older year, below boss): plain text, no affordances. */
+/* Read-only (not in edit mode): plain text, no affordances. */
 @media (hover: hover) {
-  .site-inline-field[readonly]:hover,
-  .site-inline-field.site-inline-readonly:hover {
+  .site-inline-field[readonly]:hover {
     border-color: transparent;
   }
 }
 
 .site-inline-field[readonly]:focus,
-.site-inline-field[readonly]:focus-visible,
-.site-inline-field.site-inline-readonly:focus {
+.site-inline-field[readonly]:focus-visible {
   border-color: transparent;
   box-shadow: none;
   background: transparent;
 }
 
-/* --- Icon buttons (.site-icon-btn, -danger, -sm) -------------------------
-   Pencil/check, download, rename, ✕, "+": a 1.8rem square, muted glyph,
-   hover recolours it (amber; red for -danger), focus rings it. -sm for a
-   ✕ inside a dense header or chip. .site-icon-on keeps it amber (a pinned
-   post, an active edit mode). */
+/* --- Icon buttons (.site-icon-btn) -------------------------------------
+   Pencil/check: a 1.8rem square, muted glyph, hover recolours it in the
+   accent, focus rings it. .site-icon-on keeps it in the accent (an active
+   edit mode). */
 .site-icon-btn {
   flex: none;
   display: inline-flex;
@@ -1671,12 +1317,6 @@ body.site-menu-open {
   transition: color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.site-icon-btn-sm {
-  width: 1.3rem;
-  height: 1.3rem;
-  font-size: var(--fs-xs);
-}
-
 .site-icon-btn.site-icon-on {
   color: var(--accent-warm-text);
 }
@@ -1690,9 +1330,6 @@ body.site-menu-open {
   .site-icon-btn:not(:disabled):hover {
     color: var(--accent-warm-text);
   }
-  .site-icon-btn.site-icon-btn-danger:not(:disabled):hover {
-    color: var(--danger);
-  }
 }
 
 .site-icon-btn:focus-visible {
@@ -1701,42 +1338,18 @@ body.site-menu-open {
   box-shadow: var(--focus-ring);
 }
 
-.site-icon-btn.site-icon-btn-danger:focus-visible {
-  color: var(--danger);
-}
-
 .site-icon-btn svg {
   display: block;
   flex: none;
 }
 
-/* The "+" that grows a list. */
-.site-icon-btn.site-add-plus {
-  display: flex;
-  font-size: 1.05rem;
-}
-
-.site-icon-btn.site-add-center {
-  margin: 0.3rem auto 0;
-}
-
-/* --- Modals: sizes + the one-line confirm ----------------------------------
-   Default .edit-modal is 480px; these are the other sizes. A one-line
-   "Slet …?" confirm shrink-wraps to its widest line between 300 and 480px. */
-.login-modal.site-modal-sm { width: min(400px, 94vw); }
-.login-modal.site-modal-md { width: min(560px, 94vw); }
-.login-modal.site-modal-lg { width: min(760px, 94vw); }
-.login-modal.site-modal-xl { width: min(1040px, 96vw); }
-
+/* --- The one-line confirm (siteOpenConfirm) ---------------------------
+   A "Slet …?" confirm shrink-wraps to its widest line between 300 and
+   480px. */
 .login-modal.site-confirm-modal {
   width: fit-content;
   min-width: min(300px, 85vw);
   max-width: min(480px, 92vw);
-}
-
-/* A confirm built on siteOpenEditModal keeps its h2 as the title. */
-.login-modal.site-confirm-modal h2 {
-  text-align: center;
 }
 
 .login-modal .site-confirm-text {
@@ -1754,163 +1367,7 @@ body.site-menu-open {
   margin-bottom: 0.75rem;
 }
 
-/* --- Tabs (.site-tabs > .site-tab.active) --------------------------------
-   Flat tab bar with an amber underline on the chosen tab. .site-tabs-sub
-   is the smaller second-level bar (Masterplan's phases). On a phone the
-   bar scrolls sideways instead of squeezing the labels. */
-.site-tabs {
-  display: flex;
-  margin-bottom: 1.25rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.site-tab {
-  flex: 1 1 0;
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  padding: 0.6rem 1rem;
-  font-size: var(--fs-md);
-  font-weight: 600;
-  color: var(--text-muted);
-  text-align: center;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-
-.site-tabs-sub .site-tab {
-  padding: 0.6rem 0.75rem;
-  font-size: var(--fs-sm);
-}
-
-.site-tab.active {
-  color: var(--accent-warm-text);
-  border-bottom-color: var(--accent-warm-text);
-}
-
-@media (hover: hover) {
-  .site-tab:not(.active):hover {
-    color: var(--text);
-  }
-}
-
-.site-tab:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-  border-radius: var(--radius);
-}
-
-@media (max-width: 719px) {
-  .site-tabs {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .site-tab {
-    flex: 1 0 auto;
-    padding: 0.55rem 0.75rem;
-    font-size: var(--fs-sm);
-  }
-}
-
-/* --- Sheets (.site-sheet) ---------------------------------------------------
-   Spreadsheet-style editable tables: a line under every row and (with
-   .site-sheet-lines) between columns, muted 0.8rem headers, --surface-2
-   section/act rows. Inset box-shadow lines, never borders, so sticky
-   cells keep their lines and a drop highlight can't eat them. Long
-   sheets scroll with the page and siteStickyHead() (site-utils.js)
-   keeps the header row under the site header. */
-.site-sheet {
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.site-sheet th,
-.site-sheet td {
-  box-shadow: inset 0 -1px 0 0 var(--border);
-}
-
-.site-sheet.site-sheet-lines th,
-.site-sheet.site-sheet-lines td {
-  box-shadow: inset 0 -1px 0 0 var(--border), inset -1px 0 0 0 var(--border);
-}
-
-/* A drag handle / trailing actions column (.site-sheet-noline) belongs
-   to its neighbour: no line on either side of it. */
-.site-sheet.site-sheet-lines .site-sheet-noline,
-.site-sheet.site-sheet-lines th:last-child,
-.site-sheet.site-sheet-lines td:last-child,
-.site-sheet.site-sheet-lines th:has(+ .site-sheet-noline),
-.site-sheet.site-sheet-lines td:has(+ .site-sheet-noline) {
-  box-shadow: inset 0 -1px 0 0 var(--border);
-}
-
-.site-sheet thead th {
-  color: var(--text-muted);
-  font-weight: 600;
-  font-size: 0.8rem;
-  line-height: 1.25;
-  vertical-align: bottom;
-  background: var(--surface);
-}
-
-.site-sheet .site-sheet-section > td,
-.site-sheet .site-sheet-section > th {
-  background: var(--surface-2);
-}
-
-/* The first column (and a drag handle before it) stays put while the
-   sheet scrolls sideways; the page sets each cell's `left`. */
-.site-sheet .site-sheet-sticky {
-  position: sticky;
-  z-index: 1;
-  background: var(--surface);
-}
-
-.site-sheet thead .site-sheet-sticky {
-  z-index: 3;
-}
-
-/* siteStickyHead(): header cells shifted down with a transform need a
-   solid background and to sit above the body (incl. a sticky column). */
-:where(thead.site-sticky-head th) {
-  position: relative;
-  z-index: 2;
-  background: var(--surface);
-}
-
-:where(.site-sticky-head:not(thead)) {
-  position: relative;
-  z-index: 2;
-  background: var(--surface);
-}
-
-/* --- Toolbar controls (.site-toolbar-control) --------------------------------
-   One size for the pickers and buttons in a page's toolbar or title row
-   (the revy picker, "Rediger", "Print", a year filter): 2rem tall,
-   0.85rem, the cream control fill. Goes on a .site-field-btn or .btn-small. */
-.site-field-btn.site-toolbar-control,
-.btn-small.site-toolbar-control {
-  width: auto;
-  height: 2rem;
-  padding-top: 0;
-  padding-bottom: 0;
-  font-size: var(--fs-sm);
-  background: var(--input-bg);
-}
-
-.site-field-btn.site-toolbar-control {
-  min-width: 8rem;
-}
-
-@media (hover: hover) {
-  .btn-small.site-toolbar-control:not(.btn-small-danger):hover {
-    background: var(--accent-warm-fill);
-  }
-}
-
-/* --- Muted / hint / empty text --------------------------------------------- */
+/* --- Muted / hint text ------------------------------------------------------ */
 .site-muted {
   color: var(--text-muted);
   font-size: 0.9rem;
@@ -1921,34 +1378,12 @@ body.site-menu-open {
   font-size: var(--fs-sm);
 }
 
-.site-empty {
-  color: var(--text-muted);
-  font-size: 0.9rem;
-  text-align: center;
-}
-
 /* --- Save status line (.site-save-status) -------------------------------
-   "Gemmer…" / "Gemmes automatisk · Gemt" (auto-save) or "Ikke gemt" /
-   "Gemt" (a Gem button): muted, amber while there's something unsaved,
-   red for an error. */
+   A small muted line under an edited value (Admin's "Ændret …"). */
 .site-save-status {
   font-size: 0.8rem;
   color: var(--text-muted);
 }
-
-.site-save-status.dirty {
-  color: var(--accent-warm-text);
-}
-
-.site-save-status.error {
-  color: var(--danger);
-}
-
-/* --- Selected states ---------------------------------------------------------
-   Orange = chosen, in two strengths: solid amber + white text for a
-   segmented toggle or a picker's chosen row (.site-segmented,
-   .site-list-selected, .site-dp-selected); a light amber fill + amber
-   text for a picked row in a longer list (Manus's Vælg scener, …). */
 
 /* --- Footer ---------------------------------------------- */
 .site-footer {
@@ -1960,7 +1395,7 @@ body.site-menu-open {
   margin-top: auto;
 }
 
-/* --- Toast (brief bottom-of-page confirmation, e.g. pin toggle) --- */
+/* --- Toast (brief bottom-of-page confirmation, siteShowToast) --- */
 .site-toast {
   position: fixed;
   left: 50%;
@@ -2038,7 +1473,7 @@ p:last-child {
 }
 
 /* --- Mobile (≤719px) --------------------------------------
-   Breakpoint: 719px — keep in sync with calendar.css/schedule.css. */
+   Breakpoint: 719px — keep in sync with calendar.css and pages.css. */
 @media (max-width: 719px) {
   .site-header {
     padding: 0 0.75rem 0 1rem;
@@ -2053,9 +1488,7 @@ p:last-child {
   .login-modal input[type="password"],
   .edit-field input,
   .edit-field textarea,
-  .edit-field select,
   .site-field-input {
     font-size: 16px;
   }
-
 }
