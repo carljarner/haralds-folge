@@ -1,6 +1,8 @@
-# haralds.folge.dk on web-1, deployed by Coolify as one Docker Compose
-# resource. Coolify lists the ${...} variables for you to fill in; give the
-# `web` service the domain https://haralds.folge.dk.
+# haralds.folge.dk, dokumenter.folge.dk and famos.folge.dk on web-1,
+# deployed by Coolify as one Docker Compose resource (Apache picks the site
+# by host name, server/apache-site.conf). Coolify lists the ${...} variables
+# for you to fill in; give the `web` service the domains
+# https://haralds.folge.dk,https://dokumenter.folge.dk,https://famos.folge.dk
 services:
   web:
     build:

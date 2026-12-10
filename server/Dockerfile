@@ -11,6 +11,7 @@ COPY server/apache-site.conf /etc/apache2/sites-available/000-default.conf
 COPY . /var/www/html/
 RUN cd /var/www/html \
  && mv server/api.php server/lib.php server/regenerate.php server/health.php . \
+ && mv server/dokumenter.php /var/www/dokumenter.php \
  && rm -rf server scripts .claude *.md docker-compose.yml .gitignore .dockerignore \
  && mkdir -p /data && chown www-data:www-data /data
 # Apache runs as www-data, so the mounted data folder must be its own;

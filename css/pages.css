@@ -1,7 +1,8 @@
 /* =========================================================
    Haralds Følge – page styles on top of style.css (MatRevy's
    design system): the site title link, the Harald hero, text
-   pages, two-column layouts, documents and the admin page.
+   pages, two-column layouts, documents, the admin page and
+   dokumenter.folge.dk's folder pages.
    Classes are prefixed hf- (admin- on the admin page).
    ========================================================= */
 
@@ -177,6 +178,69 @@ a.card.hf-link-card:focus-visible {
   text-decoration: none;
 }
 
+/* --- dokumenter.folge.dk (server/dokumenter.php) ----------- */
+.hf-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}
+.hf-crumbs a {
+  color: var(--accent-warm-text);
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .hf-crumbs a:hover { text-decoration: underline; text-underline-offset: 2px; }
+}
+.hf-crumbs a:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius);
+}
+
+.card.hf-files-card {
+  padding: 0.5rem 0.75rem;
+}
+.hf-files {
+  width: 100%;
+  border-collapse: collapse;
+}
+.hf-files th {
+  text-align: left;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+.hf-files td {
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--surface-2);
+}
+.hf-files tbody tr:last-child td {
+  border-bottom: none;
+}
+@media (hover: hover) {
+  .hf-files tbody tr:hover { background: var(--row-hover); }
+}
+.hf-files .hf-doc-link {
+  overflow-wrap: anywhere;
+}
+.hf-files-date,
+.hf-files-size {
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.hf-files th.hf-files-size,
+.hf-files td.hf-files-size {
+  text-align: right;
+}
+
 /* --- Forside: upcoming events ------------------------------ */
 a.hf-upcoming-row {
   color: inherit;
@@ -287,7 +351,8 @@ a.hf-upcoming-row:focus-visible {
   .hf-facts dd {
     margin-bottom: 0.5rem;
   }
-  .admin-doc-meta {
+  .admin-doc-meta,
+  .hf-files-date {
     display: none;
   }
   .hf-kaffe-a {

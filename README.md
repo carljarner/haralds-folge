@@ -26,18 +26,22 @@ Runs on web-1 (Hetzner) under Coolify as a Docker Compose resource built from
 `../CLAUDE.md`; the server runbook (backups, restore) is in MatRevy's README
 under "Drift".
 
-- **Domain**: `haralds.folge.dk`, its own A record at Simply.com pointing
-  to `188.245.30.36`. Leave the `*.folge.dk` wildcard pointing at Simply
-  (`94.231.108.250`): it is what serves `dokumenter.folge.dk` and
-  `famos.folge.dk`, which still live there. Mail for folge.dk stays at
-  Simply; don't touch the MX records.
-- In Coolify the domain must be written `https://haralds.folge.dk`; with
-  `http://` Coolify serves plain HTTP and never asks for a certificate.
+- **Domains**: `haralds.folge.dk`, `dokumenter.folge.dk` (the
+  association's file archive) and `famos.folge.dk` (the old FAMØS archive)
+  are all served by this one resource. Each has its own A record at
+  Simply.com pointing to `188.245.30.36`. Leave the `*.folge.dk` wildcard
+  pointing at Simply (`94.231.108.250`) for whatever is still there. Mail
+  for folge.dk stays at Simply; don't touch the MX records.
+- In Coolify the `web` service's domains are
+  `https://haralds.folge.dk,https://dokumenter.folge.dk,https://famos.folge.dk`.
+  Write them with `https://`; with `http://` Coolify serves plain HTTP and
+  never asks for a certificate.
 - **Coolify env vars**: `ADMIN_PASSWORD` (the site maintainer's) and
   `BESTYRELSE_PASSWORD` (the board's starting password, used until they set
   one on /admin).
 - **Data**: `/srv/haralds/data` on the server (calendar, documents, PDFs,
-  the board's password), mounted at `/data`. Never in git. Covered by the
+  the board's password, and the two archives in `dokumenter/` and
+  `famos/`), mounted at `/data`. Never in git. Covered by the
   nightly restic backup of `/srv`.
 
 ### First deploy

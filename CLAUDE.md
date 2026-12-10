@@ -3,7 +3,9 @@
 Website for Studenterforeningen Haralds Følge (the student association at
 the maths department, KU) at `haralds.folge.dk`. Moved from Simply.com's PHP
 hosting to web-1 in December 2026 and rebuilt on MatRevy's design and code
-(`../MatRevy`). README.md is for people; this file is the internals.
+(`../MatRevy`). The same container also serves the association's two
+archives, `dokumenter.folge.dk` and `famos.folge.dk` (see "Archives").
+README.md is for people; this file is the internals.
 
 ## Stack
 
@@ -88,6 +90,29 @@ links to dokumenter.folge.dk). Unregistered pages are public.
 - `.ics`: timed events in real UTC (`Z`), all-day as `VALUE=DATE` with an
   exclusive DTEND, as MatRevy's (Google Calendar misreads floating times).
 - Everything is under one `flock` (`.write.lock`) and written temp + rename.
+
+## Archives (dokumenter.folge.dk, famos.folge.dk)
+
+Moved from Simply in December 2026, files only (never in git), in the data
+folder: `dokumenter/` and `famos/`. Apache picks the site by host name
+(`server/apache-site.conf`; the first vhost, Haralds, is also the default).
+
+- **dokumenter**: Apache serves the files; every folder request goes to
+  `server/dokumenter.php` (put in `/var/www`, outside the web root, by the
+  Dockerfile), a Danish folder page in Haralds' design that replaced the
+  h5ai browser. Folder paths are the old h5ai URLs, so old links work. It
+  confines itself to `DATA_DIR/dokumenter` with `realpath` and hides dot
+  names, links and code files. Its CSS and fonts come from the Haralds site
+  via the `/_haralds/` aliases. The old password-protected `Bestyrelsen/`
+  folder was deliberately not moved (Carl's decision).
+- **famos**: the FAMØS archive (to 2014), static and unchanged. Folders
+  without `index.html` give 403, as on Simply.
+- `server/apache-haralds.conf` turns PHP off under `/data` and refuses code
+  files (`.php`, `.cgi`, `.pl`, ...) and dotfiles there: keep that, since
+  the board is to upload to dokumenter from /admin later.
+- Locally: `http://dokumenter.localhost:8742/`, `http://famos.localhost:8742/`
+  (dev-router.php dispatches on the host name). Copy the folders from
+  `web-1:/srv/haralds/data/` like the rest of the data.
 
 ## Server
 

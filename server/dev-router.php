@@ -31,6 +31,37 @@ function dev_serve($file, $type) {
   exit;
 }
 
+// The other two vhosts, by host name: browsers send *.localhost to this
+// machine, so http://dokumenter.localhost:8742/ and
+// http://famos.localhost:8742/ reach them.
+function dev_static($file) {
+  $types = ['pdf' => 'application/pdf', 'html' => 'text/html', 'htm' => 'text/html', 'css' => 'text/css',
+    'png' => 'image/png', 'jpg' => 'image/jpeg', 'gif' => 'image/gif', 'svg' => 'image/svg+xml', 'ico' => 'image/x-icon'];
+  $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+  dev_serve($file, $types[$ext] ?? 'application/octet-stream');
+}
+$host = strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''));
+$decoded = rawurldecode($path);
+$hiddenOrCode = preg_match('#(^|/)\.#', $decoded) || preg_match('#\.(php[0-9]?|phtml|phar|phps|cgi|pl)$#i', $decoded);
+if (str_starts_with($host, 'dokumenter.')) {
+  if (preg_match('#^/_haralds/css/([a-z]+\.css)$#', $path, $m)) dev_serve("$root/css/{$m[1]}", 'text/css');
+  if (preg_match('#^/_haralds/fonts/computer-modern/([A-Za-z-]+\.woff2)$#', $path, $m)) dev_serve("$root/fonts/computer-modern/{$m[1]}", 'font/woff2');
+  if ($path === '/favicon.ico') dev_static("$root/favicon.ico");
+  if (is_dir("$dataDir/dokumenter$decoded")) {
+    putenv("HARALDS_DATA_DIR=$dataDir");
+    require __DIR__ . '/dokumenter.php';
+    return true;
+  }
+  if ($hiddenOrCode) dev_serve('', '');
+  dev_static("$dataDir/dokumenter$decoded");
+}
+if (str_starts_with($host, 'famos.')) {
+  if ($hiddenOrCode) dev_serve('', '');
+  $file = "$dataDir/famos$decoded";
+  if (is_dir($file)) $file = rtrim($file, '/') . '/index.html';
+  dev_static($file);
+}
+
 // Old PHP-site addresses.
 if (preg_match('#^/foreningen/(generalforsamling|bestyrelse)(\.php)?/?$#', $path, $m)) dev_redirect('/' . $m[1]);
 if (preg_match('#^/api/calendar_ical(\.php)?$#', $path)) dev_redirect('/calendar.ics');
