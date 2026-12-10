@@ -101,6 +101,11 @@ links to dokumenter.folge.dk). Unregistered pages are public.
 - `.ics`: timed events in real UTC (`Z`), all-day as `VALUE=DATE` with an
   exclusive DTEND, as MatRevy's (Google Calendar misreads floating times).
 - Everything is under one `flock` (`.write.lock`) and written temp + rename.
+- **Not in the nightly backup**: `--exclude /srv/haralds` in web-1's
+  `/usr/local/bin/backup-srv` (Carl's decision 2026-12-10, for the whole
+  project: haralds, dokumenter, famos, muh) until it's decided what to keep;
+  the originals are on Simply and in `simply-export/`. No snapshot has ever
+  held it. Once decided, drop the exclusion.
 
 ## MUH archive (/muh)
 
@@ -127,10 +132,7 @@ unlike everything else on the site it is really protected, not just hidden:
 - Built by `simply-export/review/tools/muh_build.py` (local only, with the
   export); the data is final, there is nothing to save or regenerate.
 - Locally: copy `web-1:/srv/haralds/data/muh/` like the rest of the data.
-- **Not in the nightly backup** (`--exclude /srv/haralds/data/muh` in
-  web-1's `/usr/local/bin/backup-srv`, Carl's decision 2026-12-10) until
-  it's decided what of m-u-h.dk to keep; the originals are on Simply and in
-  `simply-export/`. Once decided, drop the exclusion (or delete the folder).
+- Not backed up, like the rest of `/srv/haralds` (see "Data").
 
 ## Archives (dokumenter.folge.dk, famos.folge.dk)
 
