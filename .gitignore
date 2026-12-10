@@ -3,8 +3,8 @@
 # Local planning documents, not tracked
 plans/
 
-# Live data lives on web-1 (/srv/haralds/data). A local copy (rsync, or
-# scripts/import-simply.php) goes here; editing it changes nothing live.
+# Live data lives on web-1 (/srv/haralds/data). A local copy (rsync) goes
+# here; editing it changes nothing live.
 /data/
 
 # The copy of the old site from Simply (2026-12), kept locally only.

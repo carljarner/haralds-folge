@@ -44,14 +44,16 @@ under "Drift".
   `famos/`), mounted at `/data`. Never in git. Covered by the
   nightly restic backup of `/srv`.
 
-### First deploy
+### Setting it up again
 
-1. On web-1: `mkdir -p /srv/haralds/data`, then copy in the data built by
-   `scripts/import-simply.php` (`rsync -a data/ web-1:/srv/haralds/data/`).
+The site moved here from Simply.com on 2026-12-10. To rebuild it on a new
+server:
+
+1. Restore `/srv/haralds/data` from the restic backup (MatRevy's README,
+   "Drift").
 2. Coolify: new Docker Compose resource from `carljarner/haralds-folge`
-   (deploy key + webhook, as the other repos), domain
-   `https://haralds.folge.dk` on the `web` service, the two env vars.
-3. Check it on Coolify's generated URL, then point the DNS record.
-   (Done 2026-12-10.)
+   (deploy key + webhook, as the other repos), the three domains above on
+   the `web` service, the two env vars.
+3. Check it on Coolify's generated URL, then point the DNS records.
 
 Development details are in `CLAUDE.md`.

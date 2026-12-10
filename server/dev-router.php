@@ -103,9 +103,9 @@ if ($path === '/' || (preg_match('#^/([a-z-]+)$#', $path, $m) && is_file("$root/
   dev_serve($path === '/' ? "$root/index.html" : "$root/{$m[1]}.html", 'text/html; charset=utf-8');
 }
 // Only what the image holds is served: never local data, planning, the
-// server and scripts folders, docs or dotfiles (the Dockerfile deletes
-// or never copies them).
-if (preg_match('#^/(data|plans|simply-export|server|scripts)(/|$)#', $path)
+// server folder, docs or dotfiles (.dockerignore and the Dockerfile keep
+// them out).
+if (preg_match('#^/(data|plans|simply-export|server)(/|$)#', $path)
     || preg_match('#(^|/)\.|\.md$|^/docker-compose\.yml$#', $decoded)) {
   dev_status(404);
 }

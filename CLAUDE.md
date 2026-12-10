@@ -22,7 +22,10 @@ README.md is for people; this file is the internals.
   (the shared rule in `../CLAUDE.md`).
 - **Ported from MatRevy, kept close to it on purpose**: `css/style.css`,
   `css/calendar.css`, `js/site.js`, `js/site-utils.js`, `js/calendar.js` are
-  trimmed copies of MatRevy's files. Follow MatRevy's conventions in them
+  trimmed copies of MatRevy's files. Only what Haralds uses is kept (delete
+  a MatRevy leftover rather than carry it); what stays keeps MatRevy's
+  names and structure, so a fix there can be copied over. Follow MatRevy's
+  conventions in them
   (`'use strict'`, `// ── Section ──` headers, never `innerHTML`, every
   `:hover` inside `@media (hover: hover)`, 719px breakpoint, shared classes
   from MatRevy's CLAUDE.md "Design system"). A fix in the shared parts may
@@ -33,17 +36,23 @@ README.md is for people; this file is the internals.
   navy of the Harald logo (`img/harald.png`, background made transparent).
 - Site-only styles go in `css/pages.css` (prefix `hf-`, `admin-`).
 - **A write succeeded only if the reply is JSON with `ok === true`**
-  (`siteApi()` in site-utils.js does this for every call).
+  (`siteApi()` in site-utils.js does this for every write; login goes
+  through `siteLoginRequest()` in site.js, which every page loads).
+- Shared building blocks in site-utils.js, use them rather than a page's own
+  copy: `sitePillBtn` (modal buttons), `siteOpenModalWithClose` /
+  `siteOpenConfirm` (editor and "Slet …?" dialogs; add `site-actions-split`
+  to `actions` for Slet/Gem in the corners), `siteEditField`, the
+  `siteCreate*Field` pickers, `siteIcon` / `sitePencilIcon`, `toIsoDate`.
 
 ## Pages
 
 | Page | Files | Notes |
 |---|---|---|
-| Forside | `index.html`, `js/forside.js`, `js/documents.js` | hero, newest vedtægter button, next 5 events |
+| Forside | `index.html`, `js/forside.js`, `js/calendar.js`, `js/documents.js` | hero, newest vedtægter button, next 5 events (Kalender's `calListRow`; calendar.js only starts its page where `#cal-view` exists) |
 | Støtte, Dækning, Studieaktiviteter, Bestyrelse, Kontakt | `<name>.html` | static text; collapsible cards use `.site-collapse` markup wired by `setupStaticCollapses()` in site.js |
 | Kalender | `kalender.html`, `js/calendar.js`, `css/calendar.css` | MatRevy's Kalender without Gantt/Revyugen |
 | Generalforsamling | `generalforsamling.html`, `js/documents.js` | lists DOCUMENTS_DATA by section |
-| Admin (bestyrelse) | `admin.html`, `js/admin.js` | documents upload/edit/delete, board password |
+| Admin (bestyrelse) | `admin.html`, `js/admin.js`, `js/documents.js` | documents upload/edit/delete, board password |
 | Kaffe | `kaffe.html` | hidden joke page from the old site, not in the nav; keep it |
 
 Nav: `SITE_PAGES` in `js/site.js` is the only registry (`href` page or `url`
@@ -132,7 +141,6 @@ rsync -a web-1:/srv/haralds/data/ ./data/
 HARALDS_DATA_DIR=./data ADMIN_PASSWORD=admin-test-123 BESTYRELSE_PASSWORD=bestyrelse-test \
   php -S localhost:8742 server/dev-router.php
 ```
-Before the first deploy there is no server data: build it from the copy of the
-old site with `php scripts/import-simply.php simply-export/haralds data`
-(converts `calendar.csv`, copies the PDFs; refuses to overwrite without
-`--force`). `data/` and `simply-export/` are gitignored.
+`data/` is gitignored. `simply-export/` (also gitignored) is the local copy
+of the old Simply site; the import script that built the first data from it
+was removed once the move was done (it is in git history).

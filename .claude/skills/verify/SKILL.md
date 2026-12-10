@@ -16,10 +16,13 @@ HARALDS_DATA_DIR=./data ADMIN_PASSWORD=admin-test-123 BESTYRELSE_PASSWORD=bestyr
   php -S localhost:8742 server/dev-router.php
 ```
 
-The router mirrors Apache: clean URLs, old-site redirects, `/api.php`, and the
+The router mirrors Apache: clean URLs, old-site redirects, `/api.php`, the
 `/data` aliases (`/js/calendar-data.js`, `/js/documents-data.js`,
-`/calendar.ics`, `/public/files/*.pdf`). Saves write to `./data`, so copy it
-first if the test changes things, and restore it after.
+`/calendar.ics`, `/public/files/*.pdf`), and the archives at
+`http://dokumenter.localhost:8742/` and `http://famos.localhost:8742/`.
+Saves write to `./data`, so copy it first if the test changes things, and
+restore it after. `php -S` ignores `server/php.ini`: to upload a PDF over
+2 MB, add `-d upload_max_filesize=21M -d post_max_size=22M`.
 
 ## Drive (headless)
 
