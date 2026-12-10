@@ -47,7 +47,8 @@ under "Drift".
 - **Data**: `/srv/haralds/data` on the server (calendar, documents, PDFs,
   the board's password, the two archives in `dokumenter/` and
   `famos/`, and the MUH archive in `muh/`), mounted at `/data`. Never in git. Covered by the
-  nightly restic backup of `/srv`.
+  nightly restic backup of `/srv`, except `muh/`, which is left out until
+  it's decided what of it to keep (the originals are still on Simply).
 
 ### Setting it up again
 
