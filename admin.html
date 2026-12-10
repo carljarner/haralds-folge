@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#002d4a" />
+  <title>Admin · Haralds Følge</title>
+  <meta name="description" content="Bestyrelsens side: dokumenter og adgangskode." />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/pages.css" />
+  <link rel="icon" href="/favicon.ico" />
+</head>
+<body>
+  <!-- Nav + login rendered by site.js from its page registry (SITE_PAGES) -->
+  <header class="site-header">
+    <a class="site-title" href="/">Haralds Følge</a>
+  </header>
+
+  <main class="page-content hf-narrow">
+    <h1>Admin</h1>
+    <section class="card" id="admin-documents"></section>
+    <section class="card" id="admin-password"></section>
+    <section class="card hf-prose">
+      <h2>Kalenderen</h2>
+      <p>Begivenheder tilføjes og rettes direkte på <a href="/kalender">Kalender</a>, når du er logget ind: tryk "+ Ny begivenhed", eller tryk på en begivenhed og så "Rediger".</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div><a class="site-link" href="mailto:haralds@folge.dk">haralds@folge.dk</a></div>
+    <div>Studenterforeningen Haralds Følge</div>
+    <div>Matematik @ Københavns Universitet</div>
+  </footer>
+
+  <script src="/js/site.js"></script>
+  <script src="/js/site-utils.js"></script>
+  <script src="/js/documents-data.js"></script>
+  <script src="/js/documents.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

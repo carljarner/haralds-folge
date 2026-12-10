@@ -1,0 +1,414 @@
+/* =========================================================
+   Haralds Følge – Calendar page styles (kalender.html only)
+   Page-scoped like schedule.css; shared shell styles live in
+   style.css.
+   ========================================================= */
+
+/* --- Toolbar ---------------------------------------------- */
+.cal-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+/* Måned | Liste is the shared .site-segmented toggle (style.css); its
+   24px height matches #cal-subscribe/.cal-month-nav's buttons. */
+
+.cal-month-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cal-month-nav button {
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  width: 1.8rem;
+  /* Matches #cal-subscribe's (.btn-small) rendered height exactly. */
+  height: 24px;
+  font-size: 1rem;
+  font-family: inherit;
+  cursor: pointer;
+  line-height: 1;
+  color: var(--text);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+@media (hover: hover) {
+  .cal-month-nav button:hover {
+    background: var(--accent-warm-fill);
+    border-color: var(--accent-warm);
+    color: var(--accent-warm-text);
+  }
+}
+
+.cal-month-nav button:focus-visible {
+  outline: 2px solid var(--accent-warm);
+  outline-offset: 2px;
+}
+
+#cal-month-label {
+  font-weight: 600;
+  min-width: 9.5rem;
+  text-align: center;
+  text-transform: capitalize;
+}
+
+#cal-admin {
+  margin-left: auto;
+}
+
+/* --- Month grid ------------------------------------------- */
+.cal-grid-wrap {
+  overflow-x: auto;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  min-width: 560px;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.cal-weekday {
+  padding: 0.3rem 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: center;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+/* Spelled out ("mandag") whenever there's room; the ≤719px mobile block
+   below swaps to the abbreviation once columns get tight. */
+.cal-weekday-short {
+  display: none;
+}
+
+.cal-day {
+  min-width: 0;
+  min-height: 84px;
+  padding: 0.25rem 0.3rem;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+.cal-day-blank {
+  background: var(--surface-2);
+}
+
+.cal-day-num {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-bottom: 0.15rem;
+}
+
+.cal-today .cal-day-num {
+  display: inline-block;
+  background: var(--accent-warm-text);
+  color: #ffffff;
+  border-radius: 999px;
+  min-width: 1.4em;
+  text-align: center;
+  padding: 0 0.25em;
+}
+
+.cal-chip {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: var(--surface-2);
+  border: none;
+  border-left: 3px solid var(--text-muted);
+  border-radius: 3px;
+  padding: 0.1rem 0.3rem;
+  margin-bottom: 0.15rem;
+  font-size: var(--fs-xs);
+  font-family: inherit;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: filter 0.15s ease;
+}
+
+@media (hover: hover) {
+  .cal-chip:hover { filter: brightness(0.93); }
+}
+
+.cal-chip:focus-visible {
+  outline: 2px solid var(--accent-warm);
+  outline-offset: 1px;
+}
+
+/* Hidden on mobile (below) so the title gets the full chip width instead. */
+.cal-chip-time {
+  opacity: 0.8;
+}
+
+/* --- Category colors (chip border + list dot + pastel chip bg) */
+.cal-cat-studie     { border-left-color: var(--cat-blue); }
+.cal-cat-socialt    { border-left-color: var(--cat-red); }
+.cal-cat-fagligt    { border-left-color: var(--cat-green); }
+.cal-cat-foreningen { border-left-color: var(--cat-yellow); }
+.cal-cat-andet      { border-left-color: var(--cat-purple); }
+
+.cal-chip.cal-cat-studie     { background: var(--cat-blue-bg); }
+.cal-chip.cal-cat-socialt    { background: var(--cat-red-bg); }
+.cal-chip.cal-cat-fagligt    { background: var(--cat-green-bg); }
+.cal-chip.cal-cat-foreningen { background: var(--cat-yellow-bg); }
+.cal-chip.cal-cat-andet      { background: var(--cat-purple-bg); }
+
+.cal-dot {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--text-muted);
+}
+
+.cal-dot.cal-cat-studie     { background: var(--cat-blue); }
+.cal-dot.cal-cat-socialt    { background: var(--cat-red); }
+.cal-dot.cal-cat-fagligt    { background: var(--cat-green); }
+.cal-dot.cal-cat-foreningen { background: var(--cat-yellow); }
+.cal-dot.cal-cat-andet      { background: var(--cat-purple); }
+
+/* --- List view --------------------------------------------- */
+.cal-list-month {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 1rem 0 0.5rem;
+  text-transform: capitalize;
+}
+
+.cal-list-month:first-child {
+  margin-top: 0;
+}
+
+.cal-list-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  flex-wrap: wrap;
+}
+
+.cal-list-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.cal-list-row .cal-dot {
+  align-self: center;
+}
+
+.cal-list-date {
+  color: var(--text-muted);
+  min-width: 8.5rem;
+}
+
+.cal-list-time {
+  color: var(--text-muted);
+  min-width: 6.5rem;
+}
+
+.cal-list-content {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Reserve a fixed-width gutter for the edit icon so every line of the
+   title/note wraps at the same right edge, not just the lines beside it. */
+.cal-list-content:has(.cal-list-actions) {
+  padding-right: 2.25rem;
+}
+
+.cal-list-title {
+  display: block;
+  font-weight: 500;
+}
+
+.cal-list-note {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  margin-top: 0.15rem;
+}
+
+.cal-list-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: 0.35rem;
+}
+
+/* The list view's icon-only "Rediger" is a .site-icon-btn (style.css). */
+
+/* --- Colour legend ------------------------------------------ */
+#cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem 1.75rem;
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.cal-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* --- Category picker popup --------------------------------------
+   Kalender's category field needs a coloured dot per option, which
+   the shared site-utils.js dropdown (style.css's .site-dd-pop/
+   .site-list-row) doesn't render — so calendar.js builds its own
+   popup on top of the shared siteOpenFieldPopup primitive instead,
+   reusing .site-field-pop/.site-field-btn/.site-list-row/
+   .site-list-selected for everything but the dot itself. */
+.cal-cp-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* --- Read-only detail modal -------------------------------- */
+.cal-detail-row {
+  margin-bottom: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.cal-detail-label {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  margin-right: 0.4rem;
+}
+
+/* Event editor's Slet/Gem: kept in the corners (unlike the site-wide
+   .login-actions default of centered) — width comes from the shared
+   .login-actions > button floor (style.css), no override needed here. The
+   extra .login-actions in the selector out-specifies style.css's own
+   .login-actions rule regardless of load order. A new event has only Gem
+   (no Slet) — :has(> :only-child) keeps that single-button case centered
+   instead of space-between pinning it left. */
+.login-actions.cal-event-actions {
+  justify-content: space-between;
+}
+
+.login-actions.cal-event-actions:has(> :only-child) {
+  justify-content: center;
+}
+
+@media (max-width: 719px) {
+  /* When the toolbar wraps, push the month switcher onto its own centered
+     row below, so Måned/Liste, Abonner and "+" all fit on the top row. */
+  .cal-toolbar {
+    row-gap: 0.5rem;
+  }
+
+  .cal-view-toggle {
+    order: 1;
+  }
+
+  #cal-subscribe {
+    order: 2;
+  }
+
+  #cal-admin {
+    order: 3;
+  }
+
+  .cal-month-nav {
+    order: 4;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+
+  .cal-month-nav button {
+    width: 2.4rem;
+    /* Height still matches #cal-subscribe (unchanged at this breakpoint);
+       only the width grows here for a larger touch target. */
+    height: 24px;
+  }
+
+  .cal-weekday-full {
+    display: none;
+  }
+
+  .cal-weekday-short {
+    display: inline;
+  }
+
+  /* Month grid: no forced min-width, so columns shrink to fit the screen
+     instead of forcing horizontal scroll; everything else scales down to
+     match, and the start-time prefix drops so the title gets the room. */
+  .cal-grid {
+    min-width: 0;
+  }
+
+  .cal-weekday {
+    padding: 0.2rem 0.15rem;
+    font-size: 0.65rem;
+  }
+
+  .cal-day {
+    min-height: 54px;
+    padding: 0.15rem 0.2rem;
+    font-size: 0.65rem;
+  }
+
+  .cal-day-num {
+    font-size: 0.65rem;
+    margin-bottom: 0.1rem;
+  }
+
+  .cal-chip {
+    padding: 0.05rem 0.2rem;
+    margin-bottom: 0.1rem;
+    font-size: 0.62rem;
+    /* Base .cal-chip's white-space:nowrap/text-overflow:ellipsis keeps
+       titles to a single line — narrower columns just truncate sooner. */
+  }
+
+  .cal-chip-time {
+    display: none;
+  }
+
+  /* "+ Ny begivenhed" shrinks to just "+" — aria-label on the button keeps
+     the full label for screen readers. */
+  .cal-admin-btn-label {
+    display: none;
+  }
+
+  /* List view: stack the date/time meta above the title/note instead of
+     forcing them onto one cramped row. */
+  .cal-list-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.2rem;
+  }
+
+  .cal-list-date,
+  .cal-list-time {
+    min-width: 0;
+  }
+
+}

@@ -1,0 +1,8 @@
+# Build context for server/Dockerfile. Live data lives on the server's disk
+# (/srv/haralds/data), never in the image.
+.git
+.DS_Store
+data
+plans
+simply-export
+server/dev-router.php
