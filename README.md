@@ -15,6 +15,11 @@ Log in with the board's password ("Log ind", top right). Then you can:
 - **Admin**: upload PDFs (minutes, bylaws, other documents), rename, move or
   delete them, and change the board's password. Changing it logs everyone else
   out; they log in again with the new one.
+- **MUH**: a read-only archive of the old m-u-h.dk (the maths students'
+  unofficial site, 2002-2019): its pages, quotes, gossip, Spørgekassen,
+  julekalendere, rusmapper, pictures and the personsøger. The personsøger
+  holds names, addresses and birthdays, so the page is only for the board and
+  its content isn't to be passed on.
 
 Texts on the other pages (activities, board members, contact) are changed in
 this repository.
@@ -40,8 +45,8 @@ under "Drift".
   `BESTYRELSE_PASSWORD` (the board's starting password, used until they set
   one on /admin).
 - **Data**: `/srv/haralds/data` on the server (calendar, documents, PDFs,
-  the board's password, and the two archives in `dokumenter/` and
-  `famos/`), mounted at `/data`. Never in git. Covered by the
+  the board's password, the two archives in `dokumenter/` and
+  `famos/`, and the MUH archive in `muh/`), mounted at `/data`. Never in git. Covered by the
   nightly restic backup of `/srv`.
 
 ### Setting it up again

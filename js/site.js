@@ -7,7 +7,8 @@
 
    Access model (deliberate trade-off, see CLAUDE.md):
    - Everything a visitor can read is public anyway; the gate on
-     /admin is usability, not security.
+     /admin is usability, not security. The exception is /muh, whose
+     data only comes from api.php with a password (js/muh.js).
    - Writes are validated server-side by server/api.php against
      the same password.
    ========================================================= */
@@ -36,6 +37,7 @@ const SITE_PAGES = [
   { href: 'bestyrelse',        label: 'Bestyrelse',        level: 'public', group: 'foreningen' },
   { url: 'https://dokumenter.folge.dk', label: 'Dokumenter', level: 'public', group: 'foreningen' },
   { href: 'kontakt',           label: 'Kontakt',           level: 'public' },
+  { href: 'muh',               label: 'MUH',               level: 'bestyrelse' },
   { href: 'admin',             label: 'Admin',             level: 'bestyrelse' },
 ];
 

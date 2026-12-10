@@ -16,6 +16,8 @@
 //   documents_delete {id}                  -> {ok}
 //   password_read                          -> {ok, password, source, updatedAt}
 //   password_save {currentPassword, newPassword} -> {ok, ...password_read}
+//   muh_read                           -> {ok, fileToken, data} (the MUH
+//       archive, lib.php "MUH archive"; data is DATA_DIR/muh/muh.json)
 //
 // Same origin as the pages, so no CORS. Deployed in server/Dockerfile.
 
@@ -305,6 +307,17 @@ if ($action === 'password_save') {
   store_unlock($lock);
   if (!$ok) fail(500, 'write_failed');
   respond(200, password_reply());
+}
+
+// ── MUH archive ──────────────────────────────────────────────
+// Read only. The JSON is passed through as it is on disk (1-2 MB).
+
+if ($action === 'muh_read') {
+  $raw = @file_get_contents(muh_dir() . '/muh.json');
+  if ($raw === false || json_decode($raw) === null) fail(404, 'not_found');
+  http_response_code(200);
+  echo '{"ok":true,"fileToken":' . json_encode(muh_file_token()) . ',"data":' . $raw . '}';
+  exit;
 }
 
 fail(400, 'unknown_action');

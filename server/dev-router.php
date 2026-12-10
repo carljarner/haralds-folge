@@ -82,9 +82,10 @@ if ($path === '/public/harald.png') dev_redirect('/img/harald.png' . $suffix);
 if ($path === '/index.php') dev_redirect('/' . $suffix);
 if (preg_match('#^/([a-z-]+)\.php$#', $path, $m) && is_file("$root/{$m[1]}.html")) dev_redirect('/' . $m[1] . $suffix);
 
-// The API and health check live in server/ here (the Dockerfile moves them
-// to the web root). lib.php and regenerate.php are never served.
-if ($path === '/api.php' || $path === '/health.php') {
+// The API, the MUH archive's file server and the health check live in
+// server/ here (the Dockerfile moves them to the web root). lib.php and
+// regenerate.php are never served.
+if ($path === '/api.php' || $path === '/health.php' || $path === '/muh-file.php') {
   putenv("HARALDS_DATA_DIR=$dataDir");
   require __DIR__ . $path;
   return true;

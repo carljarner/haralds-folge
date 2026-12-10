@@ -34,7 +34,8 @@ README.md is for people; this file is the internals.
   The token names are MatRevy's, so `--accent-warm*` is the steel blue used
   for hover, focus and "chosen" (amber on MatRevy). Header = `#002d4a`, the
   navy of the Harald logo (`img/harald.png`, background made transparent).
-- Site-only styles go in `css/pages.css` (prefix `hf-`, `admin-`).
+- Site-only styles go in `css/pages.css` (prefix `hf-`, `admin-`); the MUH
+  page has its own `css/muh.css` (prefix `muh-`).
 - **A write succeeded only if the reply is JSON with `ok === true`**
   (`siteApi()` in site-utils.js does this for every write; login goes
   through `siteLoginRequest()` in site.js, which every page loads).
@@ -54,6 +55,7 @@ README.md is for people; this file is the internals.
 | Generalforsamling | `generalforsamling.html`, `js/documents.js` | lists DOCUMENTS_DATA by section |
 | Admin (bestyrelse) | `admin.html`, `js/admin.js`, `js/documents.js` | documents upload/edit/delete, board password |
 | Kaffe | `kaffe.html` | hidden joke page from the old site, not in the nav; keep it |
+| MUH (bestyrelse) | `muh.html`, `js/muh.js`, `css/muh.css` | read-only archive of the old m-u-h.dk, see "MUH archive" |
 
 Nav: `SITE_PAGES` in `js/site.js` is the only registry (`href` page or `url`
 link, `level`, optional `group`; the Foreningen group keeps registry order and
@@ -100,6 +102,32 @@ links to dokumenter.folge.dk). Unregistered pages are public.
   exclusive DTEND, as MatRevy's (Google Calendar misreads floating times).
 - Everything is under one `flock` (`.write.lock`) and written temp + rename.
 
+## MUH archive (/muh)
+
+The old m-u-h.dk (WordPress + its own "M-U-H" plugin, offline since 2019),
+imported once in December 2026 from the Simply export. It holds **personal
+data** (the personsøger: 1399 people's addresses, phones, birthdays), so
+unlike everything else on the site it is really protected, not just hidden:
+
+- Data in `DATA_DIR/muh/`: `muh.json` (pages, quotes, rumors, questions,
+  headings, posts, people, timetable, images, docs) and `files/` (`uploads/`,
+  `profil/thumbnail|org/`, `plugin/`). No Apache alias points there.
+- `muh.json` only comes from `api.php` `muh_read` (needs either password).
+  Its reply carries a `fileToken`; pictures and PDFs come from
+  `server/muh-file.php?f=<path>&t=<token>` (HMAC keyed by both passwords,
+  valid to midnight UTC the day after tomorrow, so changing the board's
+  password ends old tokens). `muh-file.php` confines itself to `files/`
+  with `realpath` and serves only jpg/png/gif/pdf/zip/xlsx.
+- `js/muh.js` draws the old menu as tabs, routes on the hash
+  (`#/<tab>`, `#/side/<key>`), and rebuilds the old HTML from an allowlist
+  (`muhSanitize`, never innerHTML). The old shortcodes are
+  `<muh-embed data-kind=…>` in the data (heading, list, people, xmas,
+  gallery, timetable). Page keys are the WordPress slug, or the whole path
+  where a slug repeats (`mulekalender/xmas-2012/citater`).
+- Built by `simply-export/review/tools/muh_build.py` (local only, with the
+  export); the data is final, there is nothing to save or regenerate.
+- Locally: copy `web-1:/srv/haralds/data/muh/` like the rest of the data.
+
 ## Archives (dokumenter.folge.dk, famos.folge.dk)
 
 Moved from Simply in December 2026, files only (never in git), in the data
@@ -129,8 +157,8 @@ folder: `dokumenter/` and `famos/`. Apache picks the site by host name
   (`/foreningen/x` → `/x`, `/x.php` → `/x`, `/api/calendar_ical` →
   `/calendar.ics`), clean URLs, the `/data` aliases. **`server/dev-router.php`
   mirrors it: keep the two in sync.**
-- The Dockerfile moves `api.php`, `lib.php`, `regenerate.php`, `health.php`
-  to the web root; `lib.php`/`regenerate.php` are denied over HTTP.
+- The Dockerfile moves `api.php`, `lib.php`, `regenerate.php`, `health.php`,
+  `muh-file.php` to the web root; `lib.php`/`regenerate.php` are denied over HTTP.
 - At start the container chowns `/data` to www-data and runs
   `regenerate.php` as www-data.
 

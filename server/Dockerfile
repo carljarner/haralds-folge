@@ -10,7 +10,7 @@ COPY server/apache-haralds.conf /etc/apache2/conf-enabled/zz-haralds.conf
 COPY server/apache-site.conf /etc/apache2/sites-available/000-default.conf
 COPY . /var/www/html/
 RUN cd /var/www/html \
- && mv server/api.php server/lib.php server/regenerate.php server/health.php . \
+ && mv server/api.php server/lib.php server/regenerate.php server/health.php server/muh-file.php . \
  && mv server/dokumenter.php /var/www/dokumenter.php \
  && rm -rf server \
  && mkdir -p /data && chown www-data:www-data /data

@@ -136,6 +136,40 @@ function password_level($pw) {
   return null;
 }
 
+// ── MUH archive ──────────────────────────────────────────────
+// The old m-u-h.dk (the maths students' unofficial site, 2002-2019), read
+// only, for the board: DATA_DIR/muh/muh.json and DATA_DIR/muh/files/. It
+// holds personal data (the personsøger's addresses and birthdays), so
+// unlike the rest of the site nothing of it is public: the JSON only comes
+// from api.php (muh_read, needs a password), and the pictures and PDFs
+// from muh-file.php with a signed token muh_read hands out, since an
+// <img> can't send the password.
+
+function muh_dir() {
+  return data_dir() . '/muh';
+}
+
+// Keyed by both passwords, so changing the board's password also ends
+// every token handed out before (someone who left the board keeps nothing).
+function muh_token_key() {
+  return hash('sha256', 'muh-files|' . admin_password() . '|' . bestyrelse_password());
+}
+
+// Valid until midnight UTC the day after tomorrow: the same token all day,
+// so the browser's cache of the pictures survives a reload.
+function muh_file_token() {
+  $expires = (intdiv(time(), 86400) + 2) * 86400;
+  return $expires . '.' . substr(hash_hmac('sha256', (string) $expires, muh_token_key()), 0, 40);
+}
+
+function muh_token_valid($token) {
+  if (!is_string($token) || !preg_match('/^(\d{10})\.([0-9a-f]{40})$/', $token, $m)) return false;
+  $expires = (int) $m[1];
+  if ($expires < time() || $expires > time() + 3 * 86400) return false;
+  if (admin_password() === '' && bestyrelse_password() === '') return false;
+  return hash_equals(substr(hash_hmac('sha256', $m[1], muh_token_key()), 0, 40), $m[2]);
+}
+
 // ── Generated files ──────────────────────────────────────────
 
 function calendar_events() {
