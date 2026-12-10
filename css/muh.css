@@ -102,6 +102,10 @@
   font-size: var(--fs-sm);
   font-style: italic;
 }
+.muh-dead {
+  color: var(--text-muted);
+  cursor: help;
+}
 .muh-bold { font-weight: bold; }
 .muh-italic { font-style: italic; }
 .muh-center { text-align: center; }

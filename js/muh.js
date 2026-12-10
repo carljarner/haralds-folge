@@ -138,6 +138,33 @@ function muhSafeUrl(raw, forImage) {
   return null;
 }
 
+// Links (mostly on the old front page) that lead nowhere now, checked in
+// December 2026. They are struck through instead of removed, so the page
+// still reads as it did. KU's own addresses (KUnet, webprint, webfile,
+// the notes) only answer inside KU, so they could not be checked and stay.
+const MUH_DEAD_LINKS = [
+  /^https?:\/\/wiki\.m-u-h\.dk\//i,                     // no DNS any more
+  /^https?:\/\/www\.cafeen\.org\/?$/i,                  // Apache's default page
+  /^https?:\/\/scienceku\.pcounterwebpay\.com\/?$/i,    // print payment, gone
+  /^https?:\/\/www\.math\.ku\.dk\/(fagraad|sk)\/?$/i,   // 404
+  /^https?:\/\/www\.facebook\.com\/groups\/1616293788584130\/?$/i, // Korollar, gone
+];
+
+// Old addresses whose content now lives elsewhere. The front page's
+// FAMØS link goes to the association's own archive rather than KU's page.
+const MUH_LINK_MOVES = [
+  [/^https?:\/\/www\.math\.ku\.dk\/famos\/?$/i, 'https://famos.folge.dk/'],
+];
+
+function muhMovedLink(url) {
+  const move = MUH_LINK_MOVES.find(([re]) => re.test(url));
+  return move ? move[1] : url;
+}
+
+function muhIsDeadLink(url) {
+  return MUH_DEAD_LINKS.some(re => re.test(url));
+}
+
 function muhSanitize(html) {
   const doc = new DOMParser().parseFromString(html || '', 'text/html');
   const out = document.createDocumentFragment();
@@ -190,9 +217,15 @@ function muhCopyNode(node, parent) {
     parent.append(el);
     return;
   }
-  el = document.createElement(tag.toLowerCase());
-  if (tag === 'A') {
-    const href = muhSafeUrl(node.getAttribute('href'), false);
+  const safe = tag === 'A' ? muhSafeUrl(node.getAttribute('href'), false) : null;
+  const href = safe && muhMovedLink(safe);
+  if (href && muhIsDeadLink(href)) {
+    el = muhEl('s', 'muh-dead');
+    el.title = 'Linket virker ikke mere';
+  } else {
+    el = document.createElement(tag.toLowerCase());
+  }
+  if (tag === 'A' && el.tagName === 'A') {
     if (href) {
       el.href = href;
       if (!href.startsWith('#')) { el.target = '_blank'; el.rel = 'noopener noreferrer'; }
