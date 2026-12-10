@@ -26,9 +26,13 @@ Runs on web-1 (Hetzner) under Coolify as a Docker Compose resource built from
 `../CLAUDE.md`; the server runbook (backups, restore) is in MatRevy's README
 under "Drift".
 
-- **Domain**: `haralds.folge.dk`, an A record at Simply.com pointing to
-  `188.245.30.36`. Mail for folge.dk stays at Simply; don't touch the MX
-  records.
+- **Domain**: `haralds.folge.dk`, its own A record at Simply.com pointing
+  to `188.245.30.36`. Leave the `*.folge.dk` wildcard pointing at Simply
+  (`94.231.108.250`): it is what serves `dokumenter.folge.dk` and
+  `famos.folge.dk`, which still live there. Mail for folge.dk stays at
+  Simply; don't touch the MX records.
+- In Coolify the domain must be written `https://haralds.folge.dk`; with
+  `http://` Coolify serves plain HTTP and never asks for a certificate.
 - **Coolify env vars**: `ADMIN_PASSWORD` (the site maintainer's) and
   `BESTYRELSE_PASSWORD` (the board's starting password, used until they set
   one on /admin).
@@ -44,5 +48,6 @@ under "Drift".
    (deploy key + webhook, as the other repos), domain
    `https://haralds.folge.dk` on the `web` service, the two env vars.
 3. Check it on Coolify's generated URL, then point the DNS record.
+   (Done 2026-12-10.)
 
 Development details are in `CLAUDE.md`.
