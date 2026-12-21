@@ -51,7 +51,7 @@ README.md is for people; this file is the internals.
 |---|---|---|
 | Forside | `index.html`, `js/forside.js`, `js/calendar.js`, `js/documents.js` | hero, newest vedtægter button, next 5 events (Kalender's `calListRow`; calendar.js only starts its page where `#cal-view` exists) |
 | Støtte, Dækning, Studieaktiviteter, Bestyrelse, Kontakt | `<name>.html` | static text; collapsible cards use `.site-collapse` markup wired by `setupStaticCollapses()` in site.js |
-| Kalender | `kalender.html`, `js/calendar.js`, `css/calendar.css` | MatRevy's Kalender without Gantt/Revyugen; unlike MatRevy, the month grid draws a multi-day event as one bar across each week row (`renderMonthWeek`) |
+| Kalender | `kalender.html`, `js/calendar.js`, `js/academic.js`, `css/calendar.css` | MatRevy's Kalender without Gantt/Revyugen; unlike MatRevy, the month grid draws a multi-day event as one bar across each week row (`renderMonthWeek`; a day's single-day chips take the first rows free in its own column, so a bar elsewhere in the week doesn't push them down) and fills its first/last week with the neighbouring months' days (greyed, with their events). Studieår card (bestyrelse, `academic.js`): Blokke and Ferier columns per studieår, newest first, past years folded; see "Data" |
 | Generalforsamling | `generalforsamling.html`, `js/documents.js` | lists DOCUMENTS_DATA by section |
 | Admin (bestyrelse) | `admin.html`, `js/admin.js`, `js/documents.js` | documents upload/edit/delete, board password |
 | Kaffe | `kaffe.html` | hidden joke page from the old site, not in the nav; keep it |
@@ -87,13 +87,25 @@ links to dokumenter.folge.dk). Unregistered pages are public.
   Saved by **read-apply-retry** (`siteSaveListResource`: `resource_read`
   → change one event → `save` with `baseSha`, a 409 re-reads), so a tab open
   all day never drops others' events.
+- `academic.json` `{periods:[{id, kind, block, title, start, end}]}`, the
+  Studieår card: `kind` `blok` (block 1-4, title '') or `ferie` (block 0,
+  title). Same read-apply-retry save (resource `academic`). A blok becomes
+  tags beside Monday's day number (`calBlockWeekTags`: Blokuge 1-7,
+  Oplæsning, Eksamen, Mellemuge, from the week holding `start`, stopping at
+  `end`); a week where ferie covers the Monday and 4 of 5 weekdays gets no
+  tag and the count carries on (Juleferie 2025 ends Thursday 1 January,
+  so "all five days" would be wrong). A ferie is drawn as an all-day Studie
+  event (`calHolidayEvents`), edited in the card. **Neither is in the
+  .ics** (Carl's decision). Academic events before blok 2 2025/26 are still
+  ordinary events in calendar.json, on purpose.
 - `documents.json` `{documents:[{id, section, title, file, uploadedAt}]}`,
   sections `vedtaegter, referat, andet` (also `DOC_SECTIONS` in
   documents.js), newest first in a section. PDFs in `files/`, served at the
   old `/public/files/<file>` URLs. `document_file_re()` in lib.php is the
   only guard on upload paths: **never relax it**. Uploads must start with
   `%PDF-`, max 20 MB (php.ini allows 21M).
-- `generated/`: `calendar-data.js` (`CALENDAR_DATA`), `documents-data.js`
+- `generated/`: `calendar-data.js` (`CALENDAR_DATA`), `academic-data.js`
+  (`ACADEMIC_DATA`), `documents-data.js`
   (`DOCUMENTS_DATA`), `calendar.ics`, rebuilt by `regenerate()` after every
   save and at container start, written only when changed (site.js's stale
   banner compares Last-Modified). Apache aliases `/js/*-data.js` and

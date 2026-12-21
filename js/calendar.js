@@ -5,7 +5,13 @@
    (js/calendar-data.js, generated from calendar.json); the board
    adds/edits/deletes events, saved with siteSaveListResource
    ('calendar' resource in server/api.php). Multi-day events are
-   bars across the week rows of the month grid.
+   bars across the week rows of the month grid. The month grid
+   also shows the days of the neighbouring months that fill its
+   first and last week.
+   Studieår (academic.json, ACADEMIC_DATA): each blok's weeks are
+   tags beside Monday's day number, each ferie an all-day event.
+   The board edits them in the card below the calendar
+   (js/academic.js); neither is in the .ics feed.
    Forside loads this file too, for the helpers and calListRow
    (js/forside.js); the page itself only starts where #cal-view
    exists.
@@ -44,7 +50,7 @@ function getEffectiveEvents() {
 }
 
 function getSortedEvents() {
-  return getEffectiveEvents().slice().sort((a, b) => {
+  return getEffectiveEvents().concat(calHolidayEvents()).sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1;
     return (a.start || '') < (b.start || '') ? -1 : (a.start || '') > (b.start || '') ? 1 : 0;
   });
@@ -64,6 +70,72 @@ function calDaysBetweenIso(startIso, endIso) {
 function calAddDaysIso(iso, days) {
   const d = parseIsoDate(iso);
   return toIsoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
+}
+
+// ── Studieår ─────────────────────────────────────────────────
+// academic.json's periods (server/lib.php valid_academic_period): blokke
+// {kind:'blok', block 1-4} and ferier {kind:'ferie', title}, each with
+// start/end. Pages that don't load academic-data.js get none.
+let academicOverride = null;
+
+function calAcademicPeriods() {
+  if (academicOverride) return academicOverride;
+  return typeof ACADEMIC_DATA !== 'undefined' && Array.isArray(ACADEMIC_DATA.periods)
+    ? ACADEMIC_DATA.periods : [];
+}
+
+// A ferie drawn as an ordinary all-day event (Studie's colour). `holiday`
+// holds the period's id, so the detail modal and the list view edit the
+// ferie instead of opening the event editor.
+function calHolidayEvents() {
+  return calAcademicPeriods().filter(p => p.kind === 'ferie').map(p => ({
+    id: `ferie-${p.id}`, date: p.start, endDate: p.end, start: '', end: '',
+    title: p.title, category: 'studie', location: '', note: '', holiday: p.id,
+  }));
+}
+
+// The ten weeks of a blok, in order.
+const CAL_BLOCK_WEEKS = [1, 2, 3, 4, 5, 6, 7].map(n => ({ label: `Blokuge ${n}`, short: `U${n}`, title: `uge ${n}` }))
+  .concat([
+    { label: 'Oplæsning', short: 'Op', title: 'oplæsning' },
+    { label: 'Eksamen', short: 'Ek', title: 'eksamen' },
+    { label: 'Mellemuge', short: 'Me', title: 'mellemuge' },
+  ]);
+
+// The Monday of the week holding `iso`.
+function calMondayIso(iso) {
+  return calAddDaysIso(iso, -((parseIsoDate(iso).getDay() + 6) % 7));
+}
+
+// Monday's ISO date -> {label, short, title} for every blok week. Each blok
+// counts its weeks from the week holding its start and stops at its end
+// (at most ten). A ferie week gets no tag, and the count carries on the
+// week after, as KU's own calendar does: one where the ferie covers the
+// Monday and at least four of the five weekdays (Efterårsferie, Påske, and
+// the week between Christmas and New Year even when the ferie ends on
+// 1 January, a Thursday, as in 2025/26). A lone ferie Monday (2. påskedag)
+// doesn't move the count.
+function calBlockWeekTags() {
+  const periods = calAcademicPeriods();
+  const ferier = periods.filter(p => p.kind === 'ferie');
+  const isFerie = iso => ferier.some(f => f.start <= iso && iso <= f.end);
+  const isFerieWeek = (monday) => {
+    if (!isFerie(monday)) return false;
+    let days = 0;
+    for (let d = 0; d < 5; d++) if (isFerie(calAddDaysIso(monday, d))) days++;
+    return days >= 4;
+  };
+  const tags = new Map();
+  for (const blok of periods) {
+    if (blok.kind !== 'blok') continue;
+    let n = 0;
+    for (let monday = calMondayIso(blok.start); monday <= blok.end && n < CAL_BLOCK_WEEKS.length; monday = calAddDaysIso(monday, 7)) {
+      if (isFerieWeek(monday)) continue;
+      const week = CAL_BLOCK_WEEKS[n++];
+      tags.set(monday, { label: week.label, short: week.short, title: `Blok ${blok.block}, ${week.title}` });
+    }
+  }
+  return tags;
 }
 
 // ── View state ───────────────────────────────────────────────
@@ -138,16 +210,21 @@ function renderMonthView(container) {
 
   const firstOffset = (new Date(calState.year, calState.month, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(calState.year, calState.month + 1, 0).getDate();
-  const monthStart = toIsoDate(new Date(calState.year, calState.month, 1));
-  const monthEnd = toIsoDate(new Date(calState.year, calState.month, daysInMonth));
+  const weeks = Math.ceil((firstOffset + daysInMonth) / 7);
+  // The grid runs from the Monday on or before the 1st to the Sunday on or
+  // after the last day: the neighbouring months' days fill the first and
+  // last week, greyed, with their events like any other day.
+  const gridStart = toIsoDate(new Date(calState.year, calState.month, 1 - firstOffset));
+  const gridEnd = calAddDaysIso(gridStart, weeks * 7 - 1);
+  const tags = calBlockWeekTags();
 
-  // One pass over the events touching this month: single-day events by
+  // One pass over the events touching the grid: single-day events by
   // date (chips in their day), multi-day ones as spans (bars).
   const byDate = new Map();
   const spans = [];
   for (const ev of getSortedEvents()) {
     const end = calEventEndDate(ev);
-    if (end < monthStart || ev.date > monthEnd) continue;
+    if (end < gridStart || ev.date > gridEnd) continue;
     if (end !== ev.date) { spans.push(ev); continue; }
     if (!byDate.has(ev.date)) byDate.set(ev.date, []);
     byDate.get(ev.date).push(ev);
@@ -179,16 +256,10 @@ function renderMonthView(container) {
   }
   grid.appendChild(weekdays);
 
-  const weeks = Math.ceil((firstOffset + daysInMonth) / 7);
   for (let w = 0; w < weeks; w++) {
-    // The ISO date in each column, '' for the blank days outside the month.
     const days = [];
-    for (let c = 0; c < 7; c++) {
-      const dayNum = w * 7 + c - firstOffset + 1;
-      days.push(dayNum >= 1 && dayNum <= daysInMonth
-        ? toIsoDate(new Date(calState.year, calState.month, dayNum)) : '');
-    }
-    grid.appendChild(renderMonthWeek(days, spans, byDate));
+    for (let c = 0; c < 7; c++) days.push(calAddDaysIso(gridStart, w * 7 + c));
+    grid.appendChild(renderMonthWeek(days, spans, byDate, tags));
   }
 
   wrap.appendChild(grid);
@@ -196,14 +267,18 @@ function renderMonthView(container) {
 }
 
 // One week row of the month grid, its own 7-column CSS grid: row 1 holds
-// the day numbers, then one row ("lane") per stacked bar, then each day's
-// single-day chips. The day cells span every row and draw the borders, so
-// a bar runs unbroken across the days it covers (cut at the month's edge,
-// and squared off where it carries on into the week before or after).
-function renderMonthWeek(days, spans, byDate) {
-  const inMonth = days.filter(Boolean);
-  const first = inMonth[0];
-  const last = inMonth[inMonth.length - 1];
+// the day numbers, then rows ("lanes") of bars and chips. A day's
+// single-day chips take the first lanes free in its own column, so a bar
+// elsewhere in the week doesn't push them down. The day cells span every
+// row and draw the borders, so
+// a bar runs unbroken across the days it covers (squared off where it
+// carries on into the week before or after). Days outside the viewed month
+// are greyed (cal-day-blank); the blok week's tag sits beside Monday's
+// number.
+function renderMonthWeek(days, spans, byDate, tags) {
+  const first = days[0];
+  const last = days[6];
+  const inViewedMonth = iso => parseIsoDate(iso).getMonth() === calState.month;
 
   const bars = [];
   for (const ev of spans) {
@@ -229,7 +304,22 @@ function renderMonthWeek(days, spans, byDate) {
     laneFreeFrom[lane] = bar.col + bar.span;
     bar.lane = lane;
   }
-  const lanes = laneFreeFrom.length;
+  // Then each day's chips, in time order, into the lanes its column has
+  // free (under a bar only where a bar covers that day).
+  const taken = bars.map(() => Array(7).fill(false));
+  for (const bar of bars) {
+    for (let c = bar.col; c < bar.col + bar.span; c++) taken[bar.lane][c] = true;
+  }
+  const chips = [];
+  days.forEach((iso, c) => {
+    for (const ev of byDate.get(iso) || []) {
+      let lane = taken.findIndex(row => !row[c]);
+      if (lane === -1) { lane = taken.length; taken.push(Array(7).fill(false)); }
+      taken[lane][c] = true;
+      chips.push({ ev, col: c, lane });
+    }
+  });
+  const lanes = taken.length;
 
   const week = document.createElement('div');
   week.className = 'cal-week';
@@ -238,21 +328,24 @@ function renderMonthWeek(days, spans, byDate) {
 
   days.forEach((iso, c) => {
     const cell = document.createElement('div');
-    cell.className = 'cal-day' + (iso ? '' : ' cal-day-blank');
+    cell.className = 'cal-day' + (inViewedMonth(iso) ? '' : ' cal-day-blank');
     cell.style.gridColumn = String(c + 1);
     week.appendChild(cell);
   });
 
   days.forEach((iso, c) => {
-    if (!iso) return;
     const head = document.createElement('div');
-    head.className = 'cal-day-head' + (iso === today ? ' cal-today' : '');
+    head.className = 'cal-day-head'
+      + (iso === today ? ' cal-today' : '')
+      + (inViewedMonth(iso) ? '' : ' cal-day-outside');
     head.style.gridColumn = String(c + 1);
     head.style.gridRow = '1';
     const num = document.createElement('span');
     num.className = 'cal-day-num';
     num.textContent = parseIsoDate(iso).getDate();
     head.appendChild(num);
+    const tag = c === 0 ? tags.get(iso) : null;
+    if (tag) head.appendChild(calWeekTag(tag));
     week.appendChild(head);
   });
 
@@ -267,18 +360,31 @@ function renderMonthWeek(days, spans, byDate) {
     week.appendChild(chip);
   }
 
-  days.forEach((iso, c) => {
-    const events = iso ? byDate.get(iso) : null;
-    if (!events) return;
-    const stack = document.createElement('div');
-    stack.className = 'cal-day-events';
-    stack.style.gridColumn = String(c + 1);
-    stack.style.gridRow = String(lanes + 2);
-    for (const ev of events) stack.appendChild(calChip(ev, true));
-    week.appendChild(stack);
-  });
+  for (const { ev, col, lane } of chips) {
+    const chip = calChip(ev, true);
+    chip.classList.add('cal-day-chip');
+    chip.style.gridColumn = String(col + 1);
+    chip.style.gridRow = String(lane + 2);
+    week.appendChild(chip);
+  }
 
   return week;
+}
+
+// Both lengths are in the DOM, like the weekday header: calendar.css shows
+// the short one ("U3", "Op") on narrow screens.
+function calWeekTag(tag) {
+  const el = document.createElement('span');
+  el.className = 'cal-week-tag';
+  el.title = tag.title;
+  const full = document.createElement('span');
+  full.className = 'cal-week-tag-full';
+  full.textContent = tag.label;
+  const short = document.createElement('span');
+  short.className = 'cal-week-tag-short';
+  short.textContent = tag.short;
+  el.append(full, short);
+  return el;
 }
 
 function calChip(ev, withTime) {
@@ -325,7 +431,7 @@ function renderListView(container) {
       container.appendChild(heading);
     }
 
-    container.appendChild(calListRow(ev, { onEdit: isAdmin ? () => openEventEditor(ev) : null }));
+    container.appendChild(calListRow(ev, { onEdit: isAdmin ? () => calEditEvent(ev) : null }));
   }
 }
 
@@ -405,6 +511,17 @@ function calDateLabelLong(ev) {
   return end === ev.date ? formatDaDate(ev.date) : `${formatDaDate(ev.date)} til ${formatDaDate(end)}`;
 }
 
+// A ferie is edited in the Studieår card's editor (js/academic.js), every
+// other event in the event editor below.
+function calEditEvent(ev) {
+  if (ev.holiday) {
+    const period = calAcademicPeriods().find(p => p.id === ev.holiday);
+    if (period && typeof openHolidayEditor === 'function') openHolidayEditor(period);
+    return;
+  }
+  openEventEditor(ev);
+}
+
 // ── Read-only detail modal (chip click) ──────────────────────
 function openEventDetail(ev) {
   const { form, actions, close } = siteOpenModalWithClose(ev.title);
@@ -413,7 +530,7 @@ function openEventDetail(ev) {
     ['Dato', calDateLabelLong(ev)],
     ['Tid', calTimeRange(ev) || 'Hele dagen'],
     ['Sted', ev.location || ''],
-    ['Kategori', calCategoryLabel(ev.category)],
+    ['Kategori', ev.holiday ? 'Ferie' : calCategoryLabel(ev.category)],
   ];
   if (ev.note) rows.push(['Note', ev.note]);
   for (const [label, value] of rows) {
@@ -431,7 +548,7 @@ function openEventDetail(ev) {
 
   if (siteHasLevel('bestyrelse')) {
     const editBtn = sitePillBtn('Rediger');
-    editBtn.addEventListener('click', () => { close(); openEventEditor(ev); });
+    editBtn.addEventListener('click', () => { close(); calEditEvent(ev); });
     actions.appendChild(editBtn);
   }
 }
@@ -445,6 +562,17 @@ async function saveEvents(update) {
   if (result.ok) {
     calendarOverride = result.list;
     renderCalendar();
+  }
+  return result;
+}
+
+// The Studieår card's saves, the same way (resource 'academic').
+async function saveAcademic(update) {
+  const result = await siteSaveListResource('academic', 'periods', update);
+  if (result.ok) {
+    academicOverride = result.list;
+    renderCalendar();
+    if (typeof renderAcademicCard === 'function') renderAcademicCard();
   }
   return result;
 }

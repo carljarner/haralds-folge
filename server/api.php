@@ -7,10 +7,12 @@
 // login needs bestyrelse or admin, which can do the same things.
 //
 //   login                              -> {ok, level}
-//   resource_read {resource:'calendar'} -> {ok, data, sha}
-//   save {resource:'calendar', payload:{events, baseSha?}} -> {ok, sha}
-//       full replace; a baseSha that isn't the live file's -> 409 stale
-//       (js/site-utils.js siteSaveListResource re-reads and retries)
+//   resource_read {resource}            -> {ok, data, sha}
+//   save {resource, payload:{<list>, baseSha?}} -> {ok, sha}
+//       resource 'calendar' (list events) or 'academic' (list periods,
+//       the Studieår card); full replace; a baseSha that isn't the live
+//       file's -> 409 stale (js/site-utils.js siteSaveListResource
+//       re-reads and retries)
 //   documents_upload (multipart: section, title, file) -> {ok, document}
 //   documents_update {id, title, section}  -> {ok}
 //   documents_delete {id}                  -> {ok}
@@ -115,43 +117,64 @@ if ($action === 'login') {
   respond(200, ['ok' => true, 'level' => $level]);
 }
 
-// ── Calendar ─────────────────────────────────────────────────
+// ── Calendar and Studieår ────────────────────────────────────
+// Both are one list in one JSON file, saved whole by read-apply-retry.
+// Each resource: its file, its list key, the validator for one item, the
+// cap on the list's length, and the normaliser that keeps only the known
+// keys (trimmed).
+$listResources = [
+  'calendar' => [
+    'file' => 'calendar.json', 'key' => 'events', 'max' => 5000,
+    'valid' => 'valid_calendar_event',
+    'clean' => fn($ev) => [
+      'id' => $ev['id'], 'date' => $ev['date'], 'endDate' => $ev['endDate'],
+      'start' => $ev['start'], 'end' => $ev['end'], 'title' => trim($ev['title']),
+      'category' => $ev['category'], 'location' => trim($ev['location']), 'note' => trim($ev['note']),
+    ],
+  ],
+  'academic' => [
+    'file' => 'academic.json', 'key' => 'periods', 'max' => 500,
+    'valid' => 'valid_academic_period',
+    'clean' => fn($p) => [
+      'id' => $p['id'], 'kind' => $p['kind'], 'block' => $p['block'],
+      'title' => trim($p['title']), 'start' => $p['start'], 'end' => $p['end'],
+    ],
+  ],
+];
+
+if ($action === 'resource_read' || $action === 'save') {
+  $res = $listResources[$body['resource'] ?? ''] ?? null;
+  if (!is_string($body['resource'] ?? null) || $res === null) fail(400, 'unknown_resource');
+}
 
 if ($action === 'resource_read') {
-  if (($body['resource'] ?? '') !== 'calendar') fail(400, 'unknown_resource');
   $lock = store_lock(false);
-  [$doc, $sha] = store_read('calendar.json');
+  [$doc, $sha] = store_read($res['file']);
   store_unlock($lock);
-  respond(200, ['ok' => true, 'data' => $doc ?? ['events' => []], 'sha' => $sha]);
+  respond(200, ['ok' => true, 'data' => $doc ?? [$res['key'] => []], 'sha' => $sha]);
 }
 
 if ($action === 'save') {
-  if (($body['resource'] ?? '') !== 'calendar') fail(400, 'unknown_resource');
   $payload = $body['payload'] ?? null;
-  $events = is_array($payload) ? ($payload['events'] ?? null) : null;
-  if (!is_array($events) || !array_is_list($events) || count($events) > 5000) {
+  $items = is_array($payload) ? ($payload[$res['key']] ?? null) : null;
+  if (!is_array($items) || !array_is_list($items) || count($items) > $res['max']) {
     fail(400, 'invalid_shape');
   }
   $ids = [];
-  foreach ($events as $ev) {
-    if (!valid_calendar_event($ev) || isset($ids[$ev['id']])) fail(400, 'invalid_events_shape');
-    $ids[$ev['id']] = true;
+  foreach ($items as $item) {
+    if (!$res['valid']($item) || isset($ids[$item['id']])) fail(400, 'invalid_' . $res['key'] . '_shape');
+    $ids[$item['id']] = true;
   }
   $baseSha = $payload['baseSha'] ?? null;
   if ($baseSha !== null && !is_string($baseSha)) fail(400, 'invalid_shape');
 
   $lock = store_lock();
-  [, $sha] = store_read('calendar.json');
+  [, $sha] = store_read($res['file']);
   if ($baseSha !== null && $baseSha !== $sha) {
     store_unlock($lock);
     fail(409, 'stale');
   }
-  $events = array_map(fn($ev) => [
-    'id' => $ev['id'], 'date' => $ev['date'], 'endDate' => $ev['endDate'],
-    'start' => $ev['start'], 'end' => $ev['end'], 'title' => trim($ev['title']),
-    'category' => $ev['category'], 'location' => trim($ev['location']), 'note' => trim($ev['note']),
-  ], $events);
-  $newSha = store_write('calendar.json', ['events' => $events]);
+  $newSha = store_write($res['file'], [$res['key'] => array_map($res['clean'], $items)]);
   if ($newSha !== null) regenerate();
   store_unlock($lock);
   if ($newSha === null) fail(500, 'write_failed');

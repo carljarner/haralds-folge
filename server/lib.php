@@ -4,10 +4,13 @@
 // Everything the site saves lives in DATA_DIR (/data in the container,
 // /srv/haralds/data on web-1), never in git:
 //   calendar.json      {events: [...]}            Kalender (schema below)
+//   academic.json      {periods: [...]}           Kalender's Studieår card:
+//                      blok dates and ferier (schema below)
 //   documents.json     {documents: [...]}         PDFs the board uploads
 //   files/<name>.pdf                               served at /public/files/
 //   passwords.json     {bestyrelse?, updatedAt?}  the board's password
-//   generated/         calendar-data.js, documents-data.js, calendar.ics,
+//   generated/         calendar-data.js, academic-data.js,
+//                      documents-data.js, calendar.ics,
 //                      rebuilt from the JSON after every save and at start
 //
 // The pages read the data as globals from js/<name>-data.js (Apache aliases
@@ -177,6 +180,11 @@ function calendar_events() {
   return is_array($doc['events'] ?? null) ? $doc['events'] : [];
 }
 
+function academic_periods() {
+  [$doc] = store_read('academic.json');
+  return is_array($doc['periods'] ?? null) ? $doc['periods'] : [];
+}
+
 function documents_list() {
   [$doc] = store_read('documents.json');
   return is_array($doc['documents'] ?? null) ? $doc['documents'] : [];
@@ -191,6 +199,7 @@ function regenerate() {
   $gen = data_dir() . '/generated';
   $events = calendar_events();
   $ok = write_if_changed("$gen/calendar-data.js", js_global('CALENDAR_DATA', $events, 'calendar.json'));
+  $ok = write_if_changed("$gen/academic-data.js", js_global('ACADEMIC_DATA', ['periods' => academic_periods()], 'academic.json')) && $ok;
   $ok = write_if_changed("$gen/documents-data.js", js_global('DOCUMENTS_DATA', documents_list(), 'documents.json')) && $ok;
   $ok = write_if_changed("$gen/calendar.ics", build_ics($events)) && $ok;
   return $ok;
@@ -202,6 +211,8 @@ function regenerate() {
 // misreads floating local times and ignores an embedded VTIMEZONE; all-day
 // events use VALUE=DATE with an exclusive DTEND one day past endDate.
 // PHP knows Europe/Copenhagen's DST rules, so no hand-coded offset here.
+// Only calendar.json's events go in: the Studieår card's blokuger and
+// ferier (academic.json) are left out of the feed on purpose.
 
 function ics_escape($text) {
   return str_replace(["\\", ";", ",", "\r\n", "\n"], ["\\\\", "\\;", "\\,", "\\n", "\\n"], (string) $text);
@@ -277,6 +288,27 @@ function valid_calendar_event($ev) {
     && trim($ev['title']) !== '' && mb_strlen($ev['title']) <= 200
     && isset(calendar_categories()[$ev['category']])
     && mb_strlen($ev['location']) <= 200 && mb_strlen($ev['note']) <= 5000;
+}
+
+// ── Studieår validation ──────────────────────────────────────
+// Period: {id, kind, block, title, start, end}. kind 'blok' has block 1-4
+// and title ''; kind 'ferie' has block 0 and a title. start/end
+// YYYY-MM-DD, end >= start. Kalender turns a blok into the weekly tags
+// (Blokuge 1-7, Oplæsning, Eksamen, Mellemuge) and a ferie into an all-day
+// event; neither is in the .ics feed.
+function valid_academic_period($p) {
+  if (!is_array($p)) return false;
+  foreach (['id', 'kind', 'title', 'start', 'end'] as $key) {
+    if (!isset($p[$key]) || !is_string($p[$key])) return false;
+  }
+  if (!isset($p['block']) || !is_int($p['block'])) return false;
+  $isDate = fn($s) => (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $s);
+  if ($p['id'] === '' || strlen($p['id']) > 40 || !$isDate($p['start']) || !$isDate($p['end']) || $p['end'] < $p['start']) {
+    return false;
+  }
+  if ($p['kind'] === 'blok') return $p['block'] >= 1 && $p['block'] <= 4 && $p['title'] === '';
+  if ($p['kind'] === 'ferie') return $p['block'] === 0 && trim($p['title']) !== '' && mb_strlen($p['title']) <= 200;
+  return false;
 }
 
 // ── Document file names ──────────────────────────────────────

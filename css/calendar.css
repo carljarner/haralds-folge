@@ -4,6 +4,8 @@
    Shared shell styles live in style.css.
    ========================================================= */
 
+/* Also the Studieår card below the calendar (js/academic.js). */
+
 /* --- Toolbar ---------------------------------------------- */
 .cal-toolbar {
   display: flex;
@@ -110,10 +112,47 @@
   background: var(--surface-2);
 }
 
+/* The day number, and on Mondays the blok week's tag on the same line,
+   centred in the cell (the empty third column balances the number's). */
 .cal-day-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
   padding: 0.25rem 0.3rem 0;
   margin-bottom: 0.15rem;
   line-height: 1.4;
+}
+
+/* A neighbouring month's day: the number is fainter than the month's own. */
+.cal-day-outside .cal-day-num {
+  opacity: 0.6;
+}
+
+.cal-day-num {
+  justify-self: start;
+}
+
+/* Not an event: a round outlined label (never a chip's shape), in Studie's
+   blue like the ferier and the study events. */
+.cal-week-tag {
+  grid-column: 2;
+  min-width: 0;
+  padding: 0 0.35rem;
+  border: 1px solid var(--cat-blue);
+  border-radius: 999px;
+  background: var(--cat-blue-bg);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-week-tag-short {
+  display: none;
 }
 
 .cal-day-num {
@@ -121,10 +160,6 @@
   color: var(--text-muted);
 }
 
-.cal-day-events {
-  min-width: 0;
-  padding: 0 0.3rem 0.25rem;
-}
 
 .cal-today .cal-day-num {
   display: inline-block;
@@ -168,6 +203,9 @@
 /* A multi-day event: one bar across its days in the week. Where it carries
    on from the week before or into the next, that end is square and runs
    to the edge of the cell, like a calendar app's. */
+/* A chip is its own grid item (renderMonthWeek): a day's chip is inset
+   from the cell's borders, a bar too except where it carries on. */
+.cal-chip.cal-day-chip,
 .cal-chip.cal-bar {
   width: auto;
   min-width: 0;
@@ -328,6 +366,81 @@
   gap: 0.5rem;
 }
 
+/* --- Studieår card ---------------------------------------- */
+/* Blokke | Ferier: the headings once, then the same two columns inside
+   each studieår (newest first, a .site-collapse heading per year). On a
+   phone the columns stack (below). */
+.cal-academic-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 2.5rem;
+}
+
+.cal-academic-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1.1rem 0 0.2rem;
+}
+
+.cal-academic-head h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.cal-academic-year {
+  margin-top: 0.8rem;
+}
+
+.cal-academic-year .site-collapse-heading {
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.cal-academic-year .site-collapse-body {
+  margin-top: 0.2rem;
+}
+
+/* display: grid above would otherwise beat the hidden attribute. */
+.cal-academic-cols[hidden] {
+  display: none;
+}
+
+/* Only needed on a phone, where the columns stack. */
+.cal-academic-col-label {
+  display: none;
+}
+
+.cal-academic-none {
+  margin: 0.3rem 0;
+  font-size: var(--fs-sm);
+}
+
+.cal-academic-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--surface-2);
+  font-size: var(--fs-sm);
+}
+
+.cal-academic-name {
+  min-width: 5rem;
+  font-weight: 500;
+}
+
+.cal-academic-dates {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-muted);
+}
+
 /* --- Read-only detail modal -------------------------------- */
 .cal-detail-row {
   margin-bottom: 0.4rem;
@@ -403,10 +516,57 @@
     font-size: 0.65rem;
   }
 
-  .cal-day-events {
-    padding: 0 0.2rem 0.15rem;
+  /* A phone's column is about 35px, too narrow for an outlined tag beside
+     a two-digit number (or today's round marker): the short text on the
+     blue, without the outline. */
+  .cal-day-head {
+    gap: 0.1rem;
+    padding-right: 1px;
   }
 
+  .cal-week-tag {
+    padding: 0 1px;
+    border: none;
+    border-radius: 2px;
+    font-size: 0.55rem;
+    font-weight: 600;
+  }
+
+  .cal-week-tag-full {
+    display: none;
+  }
+
+  .cal-week-tag-short {
+    display: inline;
+  }
+
+  .cal-academic-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cal-academic-col-label {
+    display: block;
+    margin-top: 0.5rem;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .cal-academic-row {
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+  }
+
+  .cal-academic-name {
+    flex: 1;
+  }
+
+  .cal-academic-dates {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .cal-chip.cal-day-chip,
   .cal-chip.cal-bar {
     margin: 0 0.2rem 0.1rem;
   }

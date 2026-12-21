@@ -94,7 +94,7 @@ if ($path === '/lib.php' || $path === '/regenerate.php') dev_status(403);
 
 // The /data aliases.
 if (preg_match('#^/public/files/([a-z0-9][a-z0-9._-]*\.pdf)$#', $path, $m)) dev_serve("$dataDir/files/{$m[1]}", 'application/pdf');
-if (preg_match('#^/js/(calendar|documents)-data\.js$#', $path, $m)) dev_serve("$dataDir/generated/{$m[1]}-data.js", 'text/javascript; charset=utf-8');
+if (preg_match('#^/js/(calendar|academic|documents)-data\.js$#', $path, $m)) dev_serve("$dataDir/generated/{$m[1]}-data.js", 'text/javascript; charset=utf-8');
 if ($path === '/calendar.ics') dev_serve("$dataDir/generated/calendar.ics", 'text/calendar; charset=utf-8');
 
 // Clean URLs.

@@ -17,7 +17,8 @@ HARALDS_DATA_DIR=./data ADMIN_PASSWORD=admin-test-123 BESTYRELSE_PASSWORD=bestyr
 ```
 
 The router mirrors Apache: clean URLs, old-site redirects, `/api.php`, the
-`/data` aliases (`/js/calendar-data.js`, `/js/documents-data.js`,
+`/data` aliases (`/js/calendar-data.js`, `/js/academic-data.js`,
+`/js/documents-data.js`,
 `/calendar.ics`, `/public/files/*.pdf`), and the archives at
 `http://dokumenter.localhost:8742/` and `http://famos.localhost:8742/`.
 Saves write to `./data`, so copy it first if the test changes things, and
@@ -39,5 +40,6 @@ const pw = require('/Users/carljarner/.npm/_npx/361ceb562f3b3235/node_modules/pl
 - Ten wrong passwords lock the client out for 10 minutes; delete
   `data/.throttle/` to reset.
 - Check every page on desktop and phone, the calendar editor (add, edit,
-  delete), `/calendar.ics`, the admin upload (a non-PDF must be refused) and
+  delete), the Studieår card (a blok's tags on Mondays, a ferie week
+  skipped), `/calendar.ics`, the admin upload (a non-PDF must be refused) and
   the password change (another browser with the old password gets logged out).
